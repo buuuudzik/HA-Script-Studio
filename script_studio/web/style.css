@@ -319,3 +319,5 @@ input.active-switch:checked { background: #185c52; border-color: #185c52; }
 .light-dialog [type="color"] { width: 100%; min-height: 2.6rem; }
 .light-dialog .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
 .light-swatch { display: inline-block; width: .85em; height: .85em; border: 1px solid var(--line); border-radius: 50%; margin-inline-end: .35em; vertical-align: -.04em; }
+
+.object-lock { display: block; margin-top: .2rem; font-size: .73rem; font-weight: normal; color: var(--accent); }

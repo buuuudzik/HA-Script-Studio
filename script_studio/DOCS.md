@@ -1,4 +1,4 @@
-# Script Studio 0.2.48
+# Script Studio 0.2.49
 
 ## Obiekty i biblioteki
 
@@ -390,3 +390,7 @@ Przycisk **Pokaż diagnostykę** rozwija listę błędów i ostrzeżeń z numera
 W `onEvent` możesz też wywołać `await event.setObjectValue(false)` albo `await event.inverseObjectValue()`. Pierwsza metoda zapisuje do aliasu zdarzenia. Druga odwraca bieżący stan logiczny albo zasilanie obiektu RGB. Odczyt przy odwracaniu odbywa się z cache w chwili wykonania komendy w kolejce. Obie metody wymagają aliasu i prawa zapisu. Stan nieznany lub niedostępny przy odwracaniu powoduje błąd bez wysłania komendy.
 
 Automatyczne podskrypty czekają na udane zakończenie `onInit`. Gdy inicjalizacja się nie powiedzie, `onError` może obsłużyć błąd, a automatyczne wyzwalacze pozostają wstrzymane. Ponowna inicjalizacja następuje m.in. po restarcie skryptu lub zmianie kodu. Test ręczny innego podskryptu najpierw wykonuje `onInit` na tej samej izolowanej pamięci testowej.
+
+## Notatki i blokada obiektu
+
+W edytorze obiektu pole **Notatki** pozwala zapisać opis lub informacje serwisowe. Włącz **Zablokuj zapis do encji** i zapisz obiekt, aby zatrzymać sterowanie z Script Studio przez wszystkie aliasy tej encji. Odczyt, zdarzenia i historia nadal działają. Blokada obejmuje tabelę, konsolę, zapis w skryptach i komendy, które w chwili zapisu blokady nadal czekają w kolejce. Komenda wysłana wcześniej do Home Assistant może się jeszcze wykonać. Notatki i blokady są zachowywane w kopii zapasowej.

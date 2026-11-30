@@ -435,4 +435,11 @@ export const messages = {
   "(alias, value) · Zapisuje wartość do aliasu": {"en": "(alias, value) · Writes a value to the alias", "de": "(alias, value) · Schreibt einen Wert an den Alias", "es": "(alias, value) · Escribe un valor en el alias"},
   "(value) · Zapisuje wartość do obiektu zdarzenia": {"en":"(value) · Writes a value to the event object","de":"(value) · Schreibt einen Wert an das Ereignisobjekt","es":"(value) · Escribe un valor en el objeto del evento"},
   "() · Przełącza bieżący stan obiektu zdarzenia": {"en":"() · Toggles the current state of the event object","de":"() · Schaltet den aktuellen Zustand des Ereignisobjekts um","es":"() · Alterna el estado actual del objeto del evento"},
+  "Notatki": {"en": "Notes", "de": "Notizen", "es": "Notas"},
+  "Zablokuj zapis do encji": {"en": "Block writes to entity", "de": "Schreibzugriffe auf Entität sperren", "es": "Bloquear escritura en la entidad"},
+  "Zapis zablokowany": {"en": "Writes blocked", "de": "Schreibzugriff gesperrt", "es": "Escritura bloqueada"},
+  "Blokuje sterowanie z tabeli i skryptów, także przez inne aliasy tej encji.": {"en": "Blocks table and script controls through every alias of this entity.", "de": "Sperrt die Steuerung aus Tabelle und Skripten über alle Aliasse dieser Entität.", "es": "Bloquea el control desde la tabla y los scripts a través de todos los alias de la entidad."},
+  "Zapis do tej encji jest zablokowany.": {"en": "Writes to this entity are blocked.", "de": "Schreibzugriffe auf diese Entität sind gesperrt.", "es": "La escritura en esta entidad está bloqueada."},
+  "Nieprawidłowy stan blokady obiektu.": {"en": "Invalid object lock state.", "de": "Ungültiger Sperrstatus des Objekts.", "es": "Estado de bloqueo del objeto no válido."},
+  "Notatki obiektu mogą mieć do 8000 znaków.": {"en": "Object notes can contain up to 8,000 characters.", "de": "Objektnotizen dürfen bis zu 8.000 Zeichen enthalten.", "es": "Las notas del objeto pueden tener hasta 8000 caracteres."},
 }

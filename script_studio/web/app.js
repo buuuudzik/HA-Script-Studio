@@ -239,7 +239,8 @@ function read(form, item) {
   const fields = new FormData(form)
   const get = name => fields.get(name)
   if (tab === 'objects') return {alias: get('alias').trim(), entity: get('entity').trim(),
-    tags: fields.getAll('tags'), type: get('type'), readOnly: get('access') === 'readOnly', invert: fields.has('invert')}
+    tags: fields.getAll('tags'), type: get('type'), readOnly: get('access') === 'readOnly',
+    invert: fields.has('invert'), locked: fields.has('locked'), notes: get('notes')}
   if (tab === 'libraries') return {name: get('name').trim(), version: get('version').trim(),
     description: get('description').trim(), code: get('code')}
   return {
@@ -1048,6 +1049,7 @@ function objectTable(items) {
   const container = el('div', null, {class: 'objects'})
   const table = el('table', null, {'aria-label': t('Obiekty')})
   const body = el('tbody')
+  const lockedEntities = new Set(items.filter(item => item.locked).map(item => item.entity))
   const rows = items.map((item, index) => {
     const row = el('tr')
     const link = button(item.alias, () => openEditor(index))
@@ -1056,6 +1058,9 @@ function objectTable(items) {
     if (index === selected) link.setAttribute('aria-current', 'true')
     const alias = el('th', null, {scope: 'row'})
     alias.append(link)
+    if (lockedEntities.has(item.entity)) {
+      alias.append(el('span', t('Zapis zablokowany'), {class: 'object-lock'}))
+    }
     const value = el('td', '…')
     const tags = el('td')
     for (const tag of item.tags) tags.append(tagButton(tag))
@@ -1155,7 +1160,7 @@ function objectTable(items) {
     entry.reading = current
     const {control, value} = entry
     const toggle = current?.writeType === 'boolean' && typeof current.writeValue === 'boolean'
-    if (current?.writeType && (current.writeType !== 'boolean' || toggle)) {
+    if (current?.writeType && !current.locked && (current.writeType !== 'boolean' || toggle)) {
       control.disabled = Boolean(entry.busy)
       control.title = toggle ? t('Przełącz wartość') : t('Zmień wartość')
       control.setAttribute('aria-label', control.title + ': ' + entry.alias + ' · ' + (current.writeType === 'rgb' ? t('Sterowanie RGB') : current.value ?? t('Niedostępna')))
@@ -2252,6 +2257,17 @@ function render() {
       valueType,
       select(t('Dostęp'), 'access', item.readOnly ? 'readOnly' : 'writable',
         [['writable', t('Odczyt i zapis')], ['readOnly', t('Tylko odczyt')]]), invert)
+    const locked = input(t('Zablokuj zapis do encji'), 'locked', item.locked,
+      {type: 'checkbox', role: 'switch', class: 'active-switch', 'aria-describedby': 'object-lock-hint'})
+    const protection = el('div')
+    protection.append(locked, el('small', t('Blokuje sterowanie z tabeli i skryptów, także przez inne aliasy tej encji.'),
+      {id: 'object-lock-hint'}))
+    fields.append(protection)
+    const notesLabel = el('label', t('Notatki'))
+    const notes = el('textarea', null, {name: 'notes', rows: 4, maxlength: 8000})
+    notes.value = item.notes ?? ''
+    notesLabel.append(notes)
+    form.append(notesLabel)
   } else if (tab === 'libraries') {
     fields.append(input(t('Nazwa używana w import'), 'name', item.name, {required: ''}),
       input(t('Wersja'), 'version', item.version ?? '1.0.0', {required: '', maxlength: 40}))

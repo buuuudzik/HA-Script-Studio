@@ -59,6 +59,9 @@ export function validate(workspace) {
   list(workspace.objects, 'alias', item => {
     require(typeof item.entity === 'string' && entityPattern.test(item.entity), 'Podaj ID encji, np. sensor.kuchnia.')
     require(strings(item.tags), 'Nieprawidłowe tagi obiektu.')
+    require(item.notes === undefined || (typeof item.notes === 'string' && item.notes.length <= 8000),
+      'Notatki obiektu mogą mieć do 8000 znaków.')
+    require(item.locked === undefined || typeof item.locked === 'boolean', 'Nieprawidłowy stan blokady obiektu.')
     require(item.readOnly === undefined || typeof item.readOnly === 'boolean', 'Nieprawidłowy tryb dostępu obiektu.')
     require(['auto', 'boolean', 'number', 'text', 'rgb'].includes(item.type), 'Nieprawidłowy typ wartości.')
     require(item.type !== 'rgb' || item.entity.startsWith('light.'), 'Typ RGB wymaga encji light.')
@@ -255,7 +258,14 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     return groups
   }
 
+  function requireUnlocked(entity) {
+    if (data.workspace.objects.some(object => object.entity === entity && object.locked)) {
+      throw new Error('Zapis do tej encji jest zablokowany.')
+    }
+  }
+
   async function writeEntity(entity, action, body) {
+    requireUnlocked(entity)
     const response = await ha.request('services/' + action, body)
     const result = response.find(state => state.entity_id === entity) ??
       await ha.request('states/' + entity)
@@ -328,6 +338,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
               const object = objects[target]
               if (object.readOnly) throw new Error('Obiekt tylko do odczytu: ' + target)
               entity = object.entity
+              requireUnlocked(entity)
               valueType = object.type
               inverted = object.invert
               if (method === 'set' || test) {
@@ -367,6 +378,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
             }
             return commands.enqueue(async () => {
               if (method === 'invert') {
+                requireUnlocked(entity)
                 const value = inverseValue(readings[entity]?.state, valueType, inverted)
                 const raw = invertBoolean(value, inverted)
                 const [service, payload] = writeAction(entity, raw, valueType)
@@ -986,10 +998,12 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     },
     objectValues(entities) {
       const objects = entities ? data.workspace.objects.filter(object => entities.has(object.entity)) : data.workspace.objects
+      const lockedEntities = new Set(data.workspace.objects.filter(object => object.locked).map(object => object.entity))
       return named(objects, 'alias', ({entity, type, readOnly, invert}) => {
         const reading = readings[entity]
-        const writeType = readOnly ? null : type === 'rgb' ? 'rgb' : writableType(entity)
-        return {entity, writeType, constraints: reading?.constraints ?? valueConstraints(), writeValue: valueOf(reading?.state, writeType === 'select' ? 'text' : writeType, invert),
+        const locked = lockedEntities.has(entity)
+        const writeType = readOnly || locked ? null : type === 'rgb' ? 'rgb' : writableType(entity)
+        return {entity, writeType, locked, constraints: reading?.constraints ?? valueConstraints(), writeValue: valueOf(reading?.state, writeType === 'select' ? 'text' : writeType, invert),
           value: valueOf(reading?.state, type, invert, reading?.light),
           previousValue: type === 'rgb' ? reading?.previousLight ?? null : valueOf(reading?.previousState, type, invert),
           ...(type === 'rgb' ? {light: lightCapabilities(reading?.light)} : {}),
@@ -1013,6 +1027,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       return commands.enqueue(async () => {
         const object = data.workspace.objects.find(item => item.alias === alias && item.entity === entity)
         if (!object) throw new Error('Powiązanie obiektu zmieniło się. Odśwież tabelę.')
+        requireUnlocked(entity)
         if (object.readOnly) throw new Error('Obiekt tylko do odczytu: ' + alias)
         const [action, body] = writeAction(entity, invertBoolean(value, object.invert), object.type)
         const result = await writeEntity(entity, action, body)

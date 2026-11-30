@@ -1,4 +1,4 @@
-# Script Studio 0.2.48
+# Script Studio 0.2.49
 
 ## Objects and libraries
 
@@ -271,3 +271,7 @@ if (event.isValueValid() && event.getValue()) {
 In `onEvent`, you can also call `await event.setObjectValue(false)` or `await event.inverseObjectValue()`. The first writes to the event's alias. The second toggles the current boolean value or RGB power state. The toggle reads the cache when the command reaches the queue. Both methods require an alias and write access. Attempting to toggle an unknown or unavailable state fails without sending a command.
 
 Automatic hooks wait for `onInit` to finish successfully. If initialization fails, `onError` can handle the error and automatic triggers stay paused. Restart the script or change its code to retry. A manual test of another hook first runs `onInit` in the same isolated test memory.
+
+## Object notes and write locks
+
+Use **Notes** in the object editor for descriptions or maintenance details. Enable **Block writes to entity** and save to block commands from Script Studio through every alias of that entity. Reads, events, and history remain available. The lock applies to table controls, the console, scripts, and commands still queued when the lock is saved. Commands already sent to Home Assistant can still take effect. Backups retain notes and locks.
