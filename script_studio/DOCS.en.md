@@ -1,4 +1,4 @@
-# Script Studio 0.2.55
+# Script Studio 0.2.56
 
 ## Objects and libraries
 
@@ -93,7 +93,7 @@ if (inactiveMs == null || inactiveMs > 5 * 60 * 1000) {
 
 Reasons include `first_start`, `script_updated`, `script_enabled`, `script_restart`, `app_restart`, `home_assistant_restart`, `home_assistant_reconnect`, and `manual_test`. Use `lifecycle.getInfo()` for the full snapshot.
 
-## Dashboard and HTTP commands
+## Dashboard commands
 
 Copy the script ID from **Triggers and execution**. Fire the following event from a Home Assistant automation or a Home Assistant script attached to a dashboard button. Replace the example script ID with yours.
 
@@ -106,14 +106,28 @@ event_data:
     mode: quick
 ```
 
-An authenticated HTTP client can send the same event. The response confirms event submission. Check the Script Studio invocation log for the execution result.
+## HTTP requests from scripts
 
-```sh
-curl --fail-with-body -X POST "$HA_URL/api/events/script_studio_command" \
-  -H "Authorization: Bearer $HA_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"script_id":"s_REPLACE_WITH_SCRIPT_ID","command":"refresh","payload":{"mode":"quick"}}'
+Use `await fetch(url, options)` in a script, library, or the **Console**. Use an HTTP or HTTPS address reachable from the Script Studio add-on.
+
+```js
+const response = await fetch('http://lan-server:8080/api/reading');
+if (!response.ok) throw new Error('HTTP ' + response.status);
+log(await response.json());
 ```
+
+To send JSON, pass `method`, `headers`, and `body`.
+
+```js
+const response = await fetch('http://lan-server:8080/api/commands', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ command: 'refresh', mode: 'quick' }),
+});
+if (!response.ok) throw new Error('HTTP ' + response.status);
+```
+
+The response provides `ok`, `status`, `headers`, `text()`, and `json()`. Pass any credentials required by the server in the request headers. Each script invocation can make up to 20 requests. Each request has an 8-second timeout and a 1 MiB limit on each body. A manual test logs a preview and returns an empty HTTP 204 response. The **Console** sends real requests.
 
 ## Mobile notifications
 

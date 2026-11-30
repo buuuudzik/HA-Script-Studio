@@ -1,4 +1,4 @@
-# Script Studio 0.2.55
+# Script Studio 0.2.56
 
 ## Obiekty i biblioteki
 
@@ -166,18 +166,29 @@ tap_action:
 
 Możesz wysłać to samo zdarzenie z automatyzacji lub z **Narzędzia deweloperskie → Zdarzenia**. `payload` jest opcjonalnym JSON-em. Skrypt odbiera komendy, gdy jest aktywny i ma kod w `onCommand`. Komendy korzystają ze zwykłego limitu czasu i strategii nakładających się wywołań. W **Teście ręcznym** wybierz `onCommand`, wpisz nazwę i opcjonalne dane JSON.
 
-## Wysyłanie komend przez HTTP
+## Zapytania HTTP ze skryptu
 
-Użyj adresu Home Assistant i długoterminowego tokenu dostępu konta administratora. Zastąp identyfikator w przykładzie wartością z pola **ID skryptu do onCommand**.
+Wywołaj `await fetch(url, opcje)` w skrypcie, w bibliotece lub w **Konsoli**. Adres HTTP albo HTTPS musi być osiągalny z dodatku Script Studio.
 
-```sh
-curl --fail-with-body -X POST "$HA_URL/api/events/script_studio_command" \
-  -H "Authorization: Bearer $HA_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"script_id":"s_TUTAJ_WSTAW_ID","command":"odswiez","payload":{"tryb":"szybki"}}'
+```js
+const response = await fetch('http://serwer-lan:8080/api/pomiar');
+if (!response.ok) throw new Error('HTTP ' + response.status);
+const pomiar = await response.json();
+log(pomiar);
 ```
 
-Odpowiedź HTTP potwierdza zgłoszenie zdarzenia w HA. Wynik wykonania jest widoczny w Script Studio.
+Aby wysłać JSON, użyj `method`, `headers` i `body`.
+
+```js
+const response = await fetch('http://serwer-lan:8080/api/komendy', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ command: 'odswiez', mode: 'szybki' }),
+});
+if (!response.ok) throw new Error('HTTP ' + response.status);
+```
+
+Odpowiedź udostępnia m.in. `ok`, `status`, `headers`, `text()` i `json()`. Jeśli serwer wymaga uwierzytelnienia, przekaż jego dane w nagłówkach. Jedno wywołanie skryptu może wysłać do 20 zapytań. Każde ma limit 8 sekund i 1 MiB na treść żądania oraz odpowiedzi. **Test ręczny** zapisuje podgląd i zwraca pustą odpowiedź HTTP 204. **Konsola** wysyła rzeczywiste zapytania.
 
 ## Kolejka komend do encji
 

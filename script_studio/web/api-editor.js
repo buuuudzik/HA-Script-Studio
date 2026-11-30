@@ -15,6 +15,7 @@ const globals = {
   error: ['variable', 'Dane błędu w onError lub null'],
   log: ['function', '(...wartości) · Dodaje wpis do dziennika'],
   alert: ['function', '(...wartości) · Dodaje alert do dziennika'],
+  fetch: ['function', '(url, opcje) · Wysyła zapytanie HTTP ze skryptu'],
   pause: ['function', '(ms) · Czeka przez podany czas w milisekundach'],
 }
 const members = {

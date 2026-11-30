@@ -300,8 +300,30 @@ async function execute(job) {
     if (!finished) parentPort.postMessage({runId, level, text: text.slice(0, 4000)})
   }
 
+  function scriptFetch(url, options = {}) {
+    const operation = (async () => {
+      if (typeof url !== 'string' || (options.body != null && typeof options.body !== 'string')) {
+        throw new TypeError('fetch() przyjmuje adres i opcjonalną treść jako tekst.')
+      }
+      const {body, method, headers, redirect} = options
+      const request = new Request(url, {body, method, headers, redirect})
+      const reply = await call('fetch', {
+        url: request.url, method: request.method, headers: Array.from(request.headers),
+        body: body ?? undefined, redirect: request.redirect,
+      })
+      const response = new Response(reply.body, reply)
+      Object.defineProperties(response, {
+        url: {value: reply.url},
+        redirected: {value: reply.redirected},
+      })
+      return response
+    })()
+    operation.catch(() => {})
+    return operation
+  }
+
   Object.assign(sandbox, {
-    ctx: context, context, storage, object, history, event, lifecycle, notify,
+    ctx: context, context, storage, object, history, event, lifecycle, notify, fetch: scriptFetch,
     error: failure ? Object.freeze(failure) : null,
     log: (...args) => emit('log', args),
     alert: (...args) => emit('alert', args),

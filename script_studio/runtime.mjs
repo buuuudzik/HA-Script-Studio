@@ -12,6 +12,7 @@ import {createCommandQueue, defaultCommandPolicy, defaultCommandSettings, validC
 import {createTrafficLimits, defaultTrafficLimits} from './traffic-limits.mjs'
 import {createLifecycle, defaultLifecycleSettings} from './lifecycle.mjs'
 import {mobileNotification} from './mobile-notify.mjs'
+import {fetchForScript, maxFetchCalls} from './script-fetch.mjs'
 import {backupFormat, backupVersion} from './backup-format.mjs'
 
 export {hooks}
@@ -369,6 +370,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       commandOverflow: script.commandOverflow ?? defaultCommandPolicy.commandOverflow,
     }
     let sentCommands = 0
+    let fetchCalls = 0
     const track = !test && hook !== 'console'
     const startedAt = track ? performance.now() : 0
     runningAutomatic = track
@@ -461,6 +463,10 @@ export function createRuntime(directory, ha = {request, subscribe}) {
               else await ha.request('services/' + notification.service, notification.body)
               return true
             }, controller.signal)
+          }
+          if (method === 'fetch') {
+            if (++fetchCalls > maxFetchCalls) throw new Error('Limit fetch() na wywołanie: ' + maxFetchCalls)
+            return fetchForScript(target, controller.signal, test ? label => log('preview', 'fetch() → ' + label) : undefined)
           }
           if (method === 'history') {
             const [from, to] = args

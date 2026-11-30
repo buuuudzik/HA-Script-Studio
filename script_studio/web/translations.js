@@ -438,6 +438,7 @@ export const messages = {
   "Brak uwag": {"en": "No diagnostics", "de": "Keine Diagnosen", "es": "Sin diagnósticos"},
   "Wiersz": {"en": "Line", "de": "Zeile", "es": "Línea"},
   "Biblioteka jest modułem. Użyj return wewnątrz funkcji.": {"en":"A library is a module. Use return inside a function.","de":"Eine Bibliothek ist ein Modul. Verwende return innerhalb einer Funktion.","es":"Una biblioteca es un módulo. Usa return dentro de una función."},
+  "(url, opcje) · Wysyła zapytanie HTTP ze skryptu": {"en":"(url, options) · Sends an HTTP request from the script","de":"(url, Optionen) · Sendet eine HTTP-Anfrage aus dem Skript","es":"(url, opciones) · Envía una solicitud HTTP desde el script"},
   "(ms) · Czeka przez podany czas w milisekundach": {"en": "(ms) · Waits for the given duration in milliseconds", "de": "(ms) · Wartet die angegebene Dauer in Millisekunden", "es": "(ms) · Espera la duración indicada en milisegundos"},
   "(alias, value) · Zapisuje wartość do aliasu": {"en": "(alias, value) · Writes a value to the alias", "de": "(alias, value) · Schreibt einen Wert an den Alias", "es": "(alias, value) · Escribe un valor en el alias"},
   "(value) · Zapisuje wartość do obiektu zdarzenia": {"en":"(value) · Writes a value to the event object","de":"(value) · Schreibt einen Wert an das Ereignisobjekt","es":"(value) · Escribe un valor en el objeto del evento"},
