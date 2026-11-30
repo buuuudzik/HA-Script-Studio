@@ -18,6 +18,15 @@ Put device-specific entity IDs behind stable aliases, share logic through librar
 
 ## Install on Home Assistant OS
 
+[![Add to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Script-Studio)
+
+1. Click **Add to Home Assistant** and confirm. To add it manually, open **Settings → Apps → Install app → ⋮ → Repositories** and enter `https://github.com/buuuudzik/HA-Script-Studio`.
+2. Open **Script Studio** in the store, choose **Install**, then **Start** and **Open Web UI**. Enable **Show in sidebar** if you want a shortcut. Home Assistant builds the app on your device for `amd64` or `aarch64`.
+
+If you already use the Samba installation, export a backup under **Script Studio → Settings → Backup** and restore it in the repository installation. Home Assistant gives each installation a separate app ID.
+
+### Local installation via Samba
+
 1. Copy the [`script_studio` app directory](script_studio/) into the Home Assistant OS Samba share `local_apps`, as `local_apps/script_studio`. If you use Terminal & SSH, the destination is `/local_apps/script_studio`. Check that `config.yaml` sits directly inside that directory. The app supports `amd64` and `aarch64`.
 2. Open **Settings → Apps → Install app** in Home Assistant and use **Check for updates** from the store menu. Open **Script Studio** in the local apps section.
 3. Select **Install**, then **Start** and **Open Web UI**. Enable **Show in sidebar** if you want a shortcut.
