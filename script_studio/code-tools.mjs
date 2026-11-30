@@ -8,7 +8,7 @@ const config = {
     ecmaVersion: 'latest',
     sourceType: 'module',
     globals: Object.fromEntries(
-      ['ctx', 'context', 'storage', 'object', 'history', 'event', 'lifecycle', 'notify', 'error', 'log', 'alert']
+      ['ctx', 'context', 'storage', 'object', 'history', 'event', 'lifecycle', 'notify', 'error', 'log', 'alert', 'pause']
         .map(name => [name, 'readonly']),
     ),
   },

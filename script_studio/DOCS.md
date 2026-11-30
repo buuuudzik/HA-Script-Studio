@@ -1,4 +1,4 @@
-# Script Studio 0.2.45
+# Script Studio 0.2.46
 
 ## Obiekty i biblioteki
 
@@ -373,3 +373,16 @@ await lamp.setValue({ on: false, transition: 3 });
 ```
 
 `setValue()` przyjmuje też `true`, `false`, tablicę RGB, kolor `#RRGGBB` lub `{toggle: true}`. W obiekcie komendy możesz podać jeden z formatów `rgb_color`, `rgbw_color`, `rgbww_color`, `hs_color`, `xy_color`, `color_name`, `color_temp_kelvin` lub `white`, a także ustawienia jasności, kroku jasności, profilu, efektu, przejścia i błysku obsługiwane przez standardowe akcje `light`. Zapisy korzystają ze wspólnej kolejki komend.
+
+## Pauza i zapis do aliasu
+
+```js
+if (event.isValueValid() && event.getValue()) {
+  await pause(2000);
+  await object.setValue(event.getAlias(), false);
+}
+```
+
+`pause(ms)` czeka podaną liczbę milisekund. Czekanie wlicza się do limitu wykonania. `object.setValue(alias, value)` działa jak `object.get(alias).setValue(value)`, z tymi samymi uprawnieniami i limitami kolejki.
+
+Przycisk **Pokaż diagnostykę** rozwija listę błędów i ostrzeżeń z numerami wierszy. Wybierz wpis i naciśnij Enter, aby przejść do kodu. Podskrypty są modułami JavaScript. Instrukcji `return` używaj wewnątrz funkcji.

@@ -426,4 +426,11 @@ export const messages = {
   "Typ RGB wymaga encji light.": {"en": "RGB requires a light entity.", "de": "RGB erfordert eine Lichtentität.", "es": "RGB requiere una entidad de luz."},
   "Nieprawidłowa komenda RGB.": {"en": "Invalid RGB command.", "de": "Ungültiger RGB-Befehl.", "es": "Comando RGB no válido."},
   "() · Zwraca dostępne funkcje lampy RGB": {"en": "() · Returns available RGB light features", "de": "() · Gibt verfügbare RGB-Lichtfunktionen zurück", "es": "() · Devuelve las funciones disponibles de la luz RGB"},
+  "Pokaż diagnostykę": {"en": "Show diagnostics", "de": "Diagnosen anzeigen", "es": "Mostrar diagnósticos"},
+  "Diagnostyka": {"en": "Diagnostics", "de": "Diagnosen", "es": "Diagnósticos"},
+  "Brak uwag": {"en": "No diagnostics", "de": "Keine Diagnosen", "es": "Sin diagnósticos"},
+  "Wiersz": {"en": "Line", "de": "Zeile", "es": "Línea"},
+  "Podskrypt jest modułem. Użyj warunku if albo przenieś return do funkcji.": {"en": "A hook is a module. Use an if condition or put return inside a function.", "de": "Ein Hook ist ein Modul. Verwende eine if-Bedingung oder setze return in eine Funktion.", "es": "Un hook es un módulo. Usa una condición if o coloca return dentro de una función."},
+  "(ms) · Czeka przez podany czas w milisekundach": {"en": "(ms) · Waits for the given duration in milliseconds", "de": "(ms) · Wartet die angegebene Dauer in Millisekunden", "es": "(ms) · Espera la duración indicada en milisegundos"},
+  "(alias, value) · Zapisuje wartość do aliasu": {"en": "(alias, value) · Writes a value to the alias", "de": "(alias, value) · Schreibt einen Wert an den Alias", "es": "(alias, value) · Escribe un valor en el alias"},
 }

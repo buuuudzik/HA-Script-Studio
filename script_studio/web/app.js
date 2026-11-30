@@ -6,7 +6,7 @@ import {language, languagePreference, languages, setLanguagePreference, t} from 
 import {duplicateScript} from './script-copy.js'
 import {createLiveClient} from './live-client.js'
 import {nextSort, sortedRows, timeValue} from './table-sort.js'
-import {mountEditor} from './code-editor.js'
+import {mountEditor, showLintIssues} from './code-editor.js'
 import {eventTriggerAliases, hooks} from '../event-triggers.mjs'
 
 const keys = {objects: 'alias', libraries: 'name', scripts: 'id'}
@@ -189,7 +189,7 @@ function editor(name, value, onChange) {
       format.disabled = false
     }
   })
-  toolbar.append(format, lintStatus)
+  toolbar.append(format, lintStatus, button(t('Pokaż diagnostykę'), () => showLintIssues(view)))
   const help = Object.hasOwn(hookHelp, name) ? hookHelp[name] : null
   if (!help) block.append(toolbar, area, field)
   else {

@@ -15,10 +15,12 @@ const globals = {
   error: ['variable', 'Dane błędu w onError lub null'],
   log: ['function', '(...wartości) · Dodaje wpis do dziennika'],
   alert: ['function', '(...wartości) · Dodaje alert do dziennika'],
+  pause: ['function', '(ms) · Czeka przez podany czas w milisekundach'],
 }
 const members = {
   object: {
     get: '(alias) · Pobiera obiekt po aliasie',
+    setValue: '(alias, value) · Zapisuje wartość do aliasu',
     getByTags: '(tagLubLista, {match}) · Wyszukuje obiekty po tagach',
     getTriggerAliases: '() · Zwraca aliasy wyzwalające onEvent',
   },
@@ -114,7 +116,7 @@ function referenceKind(node, state) {
   const argument = array ? parent : node
   if (args.firstChild?.nextSibling?.from !== argument.from) return null
   const method = signature(args.parent, state)
-  if (method === 'object.get' && !array) return 'aliases'
+  if ((method === 'object.get' || method === 'object.setValue') && !array) return 'aliases'
   if (method === 'history.get') return 'aliases'
   if (method === 'notify.mobile' && !array) return 'mobileTargets'
   if (method === 'object.getByTags') return 'tags'

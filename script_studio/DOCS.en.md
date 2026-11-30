@@ -1,4 +1,4 @@
-# Script Studio 0.2.45
+# Script Studio 0.2.46
 
 ## Objects and libraries
 
@@ -254,3 +254,16 @@ await lamp.setValue({ on: false, transition: 3 });
 ```
 
 `setValue()` also accepts `true`, `false`, an RGB array, `#RRGGBB`, or `{toggle: true}`. The command object accepts one of `rgb_color`, `rgbw_color`, `rgbww_color`, `hs_color`, `xy_color`, `color_name`, `color_temp_kelvin`, or `white`, plus brightness, brightness step, profile, effect, transition, and flash options supported by the standard `light` actions. Writes use the shared command queue.
+
+## Pause and write to an alias
+
+```js
+if (event.isValueValid() && event.getValue()) {
+  await pause(2000);
+  await object.setValue(event.getAlias(), false);
+}
+```
+
+`pause(ms)` waits for the requested number of milliseconds and counts toward the invocation timeout. `object.setValue(alias, value)` is shorthand for `object.get(alias).setValue(value)` and uses the same access checks and command queue limits.
+
+**Show diagnostics** opens a list of errors and warnings with line numbers. Select an entry and press Enter to jump to its location. Each hook is a JavaScript module. Use `return` inside functions.

@@ -87,6 +87,7 @@ async function execute(job) {
   delete sandbox.serializedMemory
   const pending = new Map()
   const operations = []
+  const pauses = new Set()
   let sequence = 0
   let finished = false
   let generatedCommands = 0
@@ -193,6 +194,7 @@ async function execute(job) {
 
   const object = Object.freeze({
     get: getObject,
+    setValue: (alias, value) => getObject(alias).setValue(value),
     getTriggerAliases: () => [...triggerAliases],
     getByTags(tagOrList, {match = 'all'} = {}) {
       const tags = Array.isArray(tagOrList) ? tagOrList : [tagOrList]
@@ -268,6 +270,19 @@ async function execute(job) {
     error: failure ? Object.freeze(failure) : null,
     log: (...args) => emit('log', args),
     alert: (...args) => emit('alert', args),
+    pause(ms) {
+      if (!Number.isFinite(ms) || ms < 0 || ms > 2147483647) {
+        throw new RangeError('pause(ms) wymaga od 0 do 2147483647 ms.')
+      }
+      if (finished) throw new Error('Wywołanie zostało zakończone.')
+      return new Promise(resolve => {
+        const timer = setTimeout(() => {
+          pauses.delete(timer)
+          resolve()
+        }, ms)
+        pauses.add(timer)
+      })
+    },
   })
   const modules = new Map()
   function library(name) {
@@ -300,6 +315,7 @@ async function execute(job) {
   }
   await Promise.allSettled(operations)
   finished = true
+  for (const timer of pauses) clearTimeout(timer)
   reply = undefined
   try {
     const state = JSON.stringify({context, storage}, (_key, value) => {

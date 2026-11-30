@@ -50,7 +50,7 @@ export function studioReferences(source) {
       collections.add(node.id.name)
     }
     if (node.type === 'CallExpression') {
-      if (method(node, 'object', 'get')) record('alias', node.arguments[0])
+      if (method(node, 'object', 'get') || method(node, 'object', 'setValue')) record('alias', node.arguments[0])
       if (method(node, 'history', 'get')) list('alias', node.arguments[0])
       if (method(node, 'object', 'getByTags')) list('tag', node.arguments[0])
     }
