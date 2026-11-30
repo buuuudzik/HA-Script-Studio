@@ -1,3 +1,4 @@
+import {lightAttributes, lightCapabilities, lightValue} from './light-value.mjs'
 import {readFileSync} from 'node:fs'
 import {builtinLibraries} from './builtin-libraries.mjs'
 import {parentPort, workerData} from 'node:worker_threads'
@@ -153,28 +154,32 @@ async function execute(job) {
     return Object.freeze({
       getAlias: () => alias,
       getEntityId: () => entity,
-      getValue: () => valueOf(states[entity]?.state, type, invert),
+      getValue: () => valueOf(states[entity]?.state, type, invert, states[entity]?.light),
       getValueConstraints: () => valueConstraints(states[entity]?.attributes ?? states[entity]?.constraints),
       getValueStatus: () => valueStatus(states[entity]?.state, type),
       isValueValid: () => valueStatus(states[entity]?.state, type) === 'valid',
-      getPreviousValue: () => valueOf(states[entity]?.previous_state, type, invert),
+      getPreviousValue: () => type === 'rgb' ? states[entity]?.previousLight ?? null : valueOf(states[entity]?.previous_state, type, invert),
+      ...(type === 'rgb' ? {getLightCapabilities: () => lightCapabilities(states[entity]?.light)} : {}),
       getLastChanged: () => states[entity]?.last_changed ?? null,
       getLastUpdated: () => states[entity]?.last_updated ?? null,
       toJSON: () => ({
-        alias, entityId: entity, value: valueOf(states[entity]?.state, type, invert),
+        alias, entityId: entity, value: valueOf(states[entity]?.state, type, invert, states[entity]?.light),
         valueStatus: valueStatus(states[entity]?.state, type),
       }),
       setValue(value) {
         const command = (async () => {
           if (readOnly) throw new Error('Obiekt tylko do odczytu: ' + alias)
-          writeAction(entity, value)
+          writeAction(entity, value, type)
           if (!reserveCommand()) return false
           const result = await call('set', alias, value)
           if (result === false) return false
           if (result) {
             const before = states[entity]
             const changed = result.state !== before?.state
-            states[entity] = {...result,
+            const light = entity.startsWith('light.') && result.attributes ? lightAttributes(result.attributes) : before?.light
+            const previousLight = entity.startsWith('light.') && JSON.stringify(lightValue(before?.state, before?.light)) !==
+              JSON.stringify(lightValue(result.state, light)) ? lightValue(before?.state, before?.light) : before?.previousLight
+            states[entity] = {...result, light, previousLight,
               constraints: result.attributes ? undefined : valueConstraints(before?.attributes ?? before?.constraints),
               previous_state: changed ? before?.state : before?.previous_state,
               last_changed: result.last_changed ?? (changed ? result.last_updated : before?.last_changed)}
@@ -216,7 +221,7 @@ async function execute(job) {
       if (!aliases.length) return {}
       const series = await call('history', aliases, from, to)
       const entries = bindings.map(({entity, type, invert}) => (series[entity] ?? []).map(entry => ({
-        value: valueOf(entry.state, type, invert),
+        value: valueOf(entry.state, type, invert, type === 'rgb' ? lightAttributes(entry.attributes) : undefined),
         timestamp: entry.last_changed ?? entry.last_updated,
         lastUpdated: entry.last_updated ?? entry.last_changed,
       })))
@@ -225,9 +230,10 @@ async function execute(job) {
   })
 
   const eventData = trigger ? {
-    value: valueOf(trigger.state, trigger.type, trigger.invert),
+    value: valueOf(trigger.state, trigger.type, trigger.invert, trigger.light),
     valueStatus: trigger.command === undefined ? valueStatus(trigger.state, trigger.type) : null,
-    previousValue: valueOf(trigger.previousState, trigger.type, trigger.invert),
+    previousValue: trigger.type === 'rgb' && Object.hasOwn(trigger, 'previousLight') ? trigger.previousLight :
+      valueOf(trigger.previousState, trigger.type, trigger.invert, trigger.light),
     alias: trigger.alias ?? null,
     tag: trigger.tag ?? null,
     tags: trigger.tags ?? [],

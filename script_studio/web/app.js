@@ -1,3 +1,4 @@
+import {colorFields} from '../light-value.mjs'
 import {helpText, hookHelp} from './hook-help.js'
 import {builtinLibraries} from '../builtin-libraries.mjs'
 import {backupFormat, backupMaxBytes, backupVersion} from '../backup-format.mjs'
@@ -807,7 +808,111 @@ function manualTest(form, item) {
   return area
 }
 
+function editLight(item, reading, saveValue) {
+  const dialog = el('dialog', null, {class: 'light-dialog', 'aria-label': t('Sterowanie RGB') + ' · ' + item.alias})
+  const form = el('form')
+  const header = el('div', null, {class: 'modal-heading'})
+  const close = button('×', () => dialog.close())
+  close.className = 'modal-close'
+  close.setAttribute('aria-label', t('Zamknij'))
+  header.append(el('h2', item.alias), close)
+  const {modes, brightness, effects, flash, transition, minKelvin, maxKelvin} = reading.light
+  const current = reading.value
+  const action = select(t('Zasilanie'), 'power', 'on', [['on', t('Włącz')], ['off', t('Wyłącz')], ['toggle', t('Przełącz wartość')]])
+  const attributes = el('div', null, {class: 'fields'})
+  const extras = el('div', null, {class: 'fields'})
+  const modeOptions = [['', t('Bez zmiany')]]
+  if (modes.some(mode => ['rgb', 'rgbw', 'rgbww', 'hs', 'xy'].includes(mode))) {
+    modeOptions.push(['rgb_color', 'RGB'], ['color_name', t('Nazwa koloru')])
+  }
+  for (const mode of modes) {
+    if (mode !== 'rgb' && Object.hasOwn(colorFields, mode + '_color')) modeOptions.push([mode + '_color', mode.toUpperCase()])
+  }
+  if (modes.includes('color_temp')) modeOptions.push(['color_temp_kelvin', t('Temperatura barwowa (K)')])
+  if (modes.includes('white')) modeOptions.push(['white', t('Biały kanał')])
+  const mode = select(t('Tryb koloru'), 'colorMode', '', modeOptions)
+  const fields = el('div', null, {class: 'fields'})
+  function colorInputs() {
+    const key = mode.lastChild.value
+    const rgba = current?.rgb_color ?? [255, 255, 255]
+    const ranges = colorFields[key]
+    fields.replaceChildren()
+    if (key === 'rgb_color') {
+      fields.append(input(t('Kolor'), 'color', '#' + rgba.map(value => Math.round(value).toString(16).padStart(2, '0')).join(''), {type: 'color'}))
+    } else if (ranges) {
+      const labels = {rgbw_color: ['R', 'G', 'B', 'W'], rgbww_color: ['R', 'G', 'B', 'CW', 'WW'],
+        hs_color: ['H', 'S'], xy_color: ['X', 'Y']}
+      ranges.forEach((max, index) => fields.append(input(labels[key][index], 'channel', current?.[key]?.[index] ?? 0,
+        {type: 'number', min: 0, max, step: key.startsWith('rgb') ? 1 : 'any', required: ''})))
+    } else if (key === 'color_temp_kelvin' || key === 'white') {
+      fields.append(input(mode.lastChild.selectedOptions[0].textContent, 'color', current?.[key] ?? (key === 'white' ? 255 : minKelvin ?? 3000),
+        {type: 'number', min: key === 'white' ? 0 : minKelvin ?? 1, ...(key === 'white' || maxKelvin ? {max: key === 'white' ? 255 : maxKelvin} : {}), required: ''}))
+    } else if (key === 'color_name') fields.append(input(t('Nazwa koloru'), 'color', '', {required: '', maxlength: 255}))
+  }
+  mode.addEventListener('change', colorInputs)
+  if (modeOptions.length > 1) attributes.append(mode)
+  if (brightness) {
+    const slider = input(t('Jasność (%)'), 'brightness_pct', Math.round((current?.brightness ?? 255) / 255 * 100), {type: 'range', min: 0, max: 100})
+    const output = el('output', slider.lastChild.value + '%')
+    slider.append(output)
+    slider.addEventListener('input', () => { output.textContent = slider.querySelector('input').value + '%'; slider.dataset.changed = '' })
+    attributes.append(slider)
+  }
+  if (effects.length) attributes.append(select(t('Efekt'), 'effect', '', [['', t('Bez zmiany')], ...effects.map(effect => [effect, effect])]))
+  attributes.append(input(t('Profil światła'), 'profile', '', {maxlength: 255}))
+  if (transition) extras.append(input(t('Przejście (s)'), 'transition', '', {type: 'number', min: 0, max: 6553, step: 'any'}))
+  if (flash) extras.append(select(t('Błysk'), 'flash', '', [['', '—'], ['short', t('Krótki')], ['long', t('Długi')]]))
+  function changeAction() {
+    const off = action.lastChild.value === 'off'
+    attributes.hidden = fields.hidden = off
+    for (const input of [...attributes.querySelectorAll('input,select'), ...fields.querySelectorAll('input')]) input.disabled = off
+  }
+  action.addEventListener('change', changeAction)
+  const error = el('p', null, {role: 'status'})
+  const save = el('button', t('Zastosuj'), {type: 'submit'})
+  const footer = el('div', null, {class: 'actions modal-actions'})
+  footer.append(save)
+  form.append(header, action, attributes, fields, extras, error, footer)
+  form.addEventListener('submit', async event => {
+    event.preventDefault()
+    if (save.disabled) return
+    const data = new FormData(form)
+    const power = data.get('power')
+    const value = power === 'toggle' ? {toggle: true} : {on: power === 'on'}
+    const key = data.get('colorMode')
+    if (key === 'rgb_color') value[key] = data.get('color').slice(1).match(/../g).map(channel => parseInt(channel, 16))
+    else if (Object.hasOwn(colorFields, key)) value[key] = data.getAll('channel').map(Number)
+    else if (key) value[key] = key === 'color_name' ? data.get('color').trim() : Number(data.get('color'))
+    for (const field of ['effect', 'flash', 'profile', 'transition', 'brightness_pct']) {
+      const setting = data.get(field)
+      if (setting && (field !== 'brightness_pct' || attributes.querySelector('[data-changed]'))) {
+        value[field] = ['transition', 'brightness_pct'].includes(field) ? Number(setting) : setting
+      }
+    }
+    save.disabled = true
+    try { await saveValue(value); dialog.close() }
+    catch (problem) { error.textContent = problem.message }
+    finally { save.disabled = false }
+  })
+  dialog.append(form)
+  dialog.addEventListener('close', () => dialog.remove())
+  document.body.append(dialog)
+  dialog.showModal()
+}
+
 function objectValue(cell, value, empty) {
+  if (value && typeof value === 'object' && typeof value.on === 'boolean') {
+    const label = value.on ? t('Włączone') : t('Wyłączone')
+    const level = value.on && value.brightness != null ? ' · ' + Math.round(value.brightness / 255 * 100) + '%' : ''
+    cell.textContent = label + level
+    if (value.on && value.rgb_color) {
+      const swatch = el('span', null, {class: 'light-swatch', 'aria-hidden': 'true'})
+      swatch.style.backgroundColor = 'rgb(' + value.rgb_color.join(',') + ')'
+      cell.prepend(swatch)
+    }
+    cell.dataset.valueState = value.on ? 'normal' : 'muted'
+    return
+  }
   const text = value == null ? empty : value === '' ? '""' : String(value)
   if (value === true) cell.replaceChildren(el('span', text, {class: 'object-true'}))
   else cell.textContent = text
@@ -974,6 +1079,10 @@ function objectTable(items) {
     entry.control = button('', async () => {
       const reading = entry.reading
       if (entry.busy || !reading?.writeType) return
+      if (reading.writeType === 'rgb') {
+        editLight(item, reading, next => saveValue(item, entry, next))
+        return
+      }
       if (reading.writeType !== 'boolean') {
         editObjectValue(item, reading, next => saveValue(item, entry, next))
         return
@@ -1049,7 +1158,7 @@ function objectTable(items) {
     if (current?.writeType && (current.writeType !== 'boolean' || toggle)) {
       control.disabled = Boolean(entry.busy)
       control.title = toggle ? t('Przełącz wartość') : t('Zmień wartość')
-      control.setAttribute('aria-label', control.title + ': ' + entry.alias + ' · ' + (current.value ?? t('Niedostępna')))
+      control.setAttribute('aria-label', control.title + ': ' + entry.alias + ' · ' + (current.writeType === 'rgb' ? t('Sterowanie RGB') : current.value ?? t('Niedostępna')))
       if (toggle) {
         control.setAttribute('role', 'switch')
         control.setAttribute('aria-checked', String(current.writeValue))
@@ -1083,7 +1192,10 @@ function objectTable(items) {
       const {previous, friendly, updated, changed} = entry
       const current = reading?.entity === item.entity ? reading : null
       displayValue(entry, current)
-      entry.sortValues.splice(2, 4, current?.value, current?.previousValue,
+      const sortLight = light => light ? (light.on ? 1 + (light.brightness ?? 0) : 0) : null
+      entry.sortValues.splice(2, 4,
+        item.type === 'rgb' ? sortLight(current?.value) : current?.value,
+        item.type === 'rgb' ? sortLight(current?.previousValue) : current?.previousValue,
         timeValue(current?.lastUpdated), timeValue(current?.lastChanged))
       objectValue(previous, current?.previousValue, '—')
       updated.textContent = current?.lastUpdated ? new Date(current.lastUpdated).toLocaleString(language) : '—'
@@ -2127,7 +2239,7 @@ function render() {
   if (tab === 'objects') {
     objectIdentity(fields, item)
     const valueType = select(t('Typ wartości'), 'type', item.type ?? 'auto',
-      [['auto', t('Automatyczny')], ['boolean', t('Logiczny')], ['number', t('Liczba (typ)')], ['text', t('Tekst')]])
+      [['auto', t('Automatyczny')], ['boolean', t('Logiczny')], ['number', t('Liczba (typ)')], ['text', t('Tekst')], ['rgb', 'RGB (light)']])
     const invert = input(t('Odwróć wartość logiczną'), 'invert', item.invert, {type: 'checkbox', role: 'switch', class: 'active-switch'})
     const syncInvert = () => {
       const supported = ['auto', 'boolean'].includes(valueType.lastChild.value)

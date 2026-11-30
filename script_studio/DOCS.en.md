@@ -1,4 +1,4 @@
-# Script Studio 0.2.44
+# Script Studio 0.2.45
 
 ## Objects and libraries
 
@@ -239,3 +239,18 @@ Click a tag or open **Objects → Manage tags** to see its current members. Sear
 Open **Settings → Backup** to download a JSON file. It contains objects, scripts, libraries and their descriptions, `ctx`, `storage`, and engine, command queue, and recovery settings. Logs, statistics, entity history, and the browser language setting are excluded. The size limit is 32 MiB.
 
 Select a backup file, check its item counts, and choose **Restore backup**. After confirmation, its contents replace the current configuration and memory. Scripts are disabled by default. The enable option restores the enabled flags from the backup. Those scripts receive the `backup_restored` reason in `onInit`.
+
+## RGB lighting
+
+Select **RGB (light)** in the object editor and bind it to a `light.*` entity. With **Read and write** access, click the current value in the object table to control power, color, brightness, color temperature, effects, transitions, and flash according to the lamp's reported capabilities.
+
+`getValue()` returns an object with `on` and available Home Assistant attributes, such as `rgb_color`, `brightness` (0–255), `color_mode`, `color_temp_kelvin`, and `effect`. Unavailable readings return `null`. Previous values and history use the same shape. History includes attributes retained by Recorder. `getLightCapabilities()` reports modes, effects, temperature limits, and brightness, flash, and transition support.
+
+```js
+const lamp = object.get('Living_Room_RGB');
+log(lamp.getValue(), lamp.getLightCapabilities());
+await lamp.setValue({ rgb_color: [255, 80, 25], brightness_pct: 40, transition: 2 });
+await lamp.setValue({ on: false, transition: 3 });
+```
+
+`setValue()` also accepts `true`, `false`, an RGB array, `#RRGGBB`, or `{toggle: true}`. The command object accepts one of `rgb_color`, `rgbw_color`, `rgbww_color`, `hs_color`, `xy_color`, `color_name`, `color_temp_kelvin`, or `white`, plus brightness, brightness step, profile, effect, transition, and flash options supported by the standard `light` actions. Writes use the shared command queue.

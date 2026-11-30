@@ -1,3 +1,4 @@
+import {lightAttributes, lightCapabilities, lightValue} from './light-value.mjs'
 import {readFileSync, writeFileSync, renameSync} from 'node:fs'
 import {join} from 'node:path'
 import {invertBoolean, request, subscribe, valueConstraints, valueOf, valueStatus, writableType, writeAction} from './ha.mjs'
@@ -52,7 +53,8 @@ export function validate(workspace) {
     require(typeof item.entity === 'string' && entityPattern.test(item.entity), 'Podaj ID encji, np. sensor.kuchnia.')
     require(strings(item.tags), 'Nieprawidłowe tagi obiektu.')
     require(item.readOnly === undefined || typeof item.readOnly === 'boolean', 'Nieprawidłowy tryb dostępu obiektu.')
-    require(['auto', 'boolean', 'number', 'text'].includes(item.type), 'Nieprawidłowy typ wartości.')
+    require(['auto', 'boolean', 'number', 'text', 'rgb'].includes(item.type), 'Nieprawidłowy typ wartości.')
+    require(item.type !== 'rgb' || item.entity.startsWith('light.'), 'Typ RGB wymaga encji light.')
     require(item.invert === undefined || (typeof item.invert === 'boolean' &&
       (!item.invert || item.type === 'boolean' || item.type === 'auto')), 'Inwersja wymaga typu logicznego lub automatycznego.')
   })
@@ -216,12 +218,14 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       if (!Object.hasOwn(objects, alias)) throw new Error('Nieznany alias: ' + alias)
       return objects[alias].entity
     }))
+    const colorEntities = new Set(aliases.filter(alias => objects[alias].type === 'rgb').map(alias => objects[alias].entity))
     const prefix = 'history/period/' + encodeURIComponent(from) + '?'
     const groups = {}
     let filter = ''
     let encodedLength = 0
     async function fetchBatch(ids) {
-      const query = new URLSearchParams({filter_entity_id: ids, end_time: to, no_attributes: '1'})
+      const query = new URLSearchParams({filter_entity_id: ids, end_time: to})
+      if (!ids.split(',').some(entity => colorEntities.has(entity))) query.set('no_attributes', '1')
       const rows = await ha.request(prefix + query, undefined, signal)
       for (const entries of rows) {
         const entity = entries[0]?.entity_id
@@ -283,7 +287,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         .map(entity => {
           const reading = readings[entity]
           return [entity, {state: reading.state, previous_state: reading.previousState,
-            last_updated: reading.lastUpdated, last_changed: reading.lastChanged, constraints: reading.constraints}]
+            last_updated: reading.lastUpdated, last_changed: reading.lastChanged, constraints: reading.constraints, light: reading.light, previousLight: reading.previousLight}]
         }))
       if (engineConfiguration?.revision !== data.revision) {
         engineConfiguration = {revision: data.revision, workspace: {
@@ -307,14 +311,16 @@ export function createRuntime(directory, ha = {request, subscribe}) {
             let action
             let body
             let rawValue
+            let valueType
             if (method === 'notify-mobile') notification = mobileNotification(target, args[0])
             else {
               if (!Object.hasOwn(objects, target)) throw new Error('Nieznany alias: ' + target)
               const object = objects[target]
               if (object.readOnly) throw new Error('Obiekt tylko do odczytu: ' + target)
               entity = object.entity
+              valueType = object.type
               rawValue = invertBoolean(args[0], object.invert)
-              const service = writeAction(entity, rawValue)
+              const service = writeAction(entity, rawValue, valueType)
               action = service[0]
               body = service[1]
             }
@@ -329,6 +335,14 @@ export function createRuntime(directory, ha = {request, subscribe}) {
                 return true
               }
               log('preview', target + ' → ' + JSON.stringify(args[0]))
+              if (valueType === 'rgb') {
+                const {entity_id, transition, flash, profile, ...attributes} = body
+                const before = readings[entity]
+                const on = action === 'light/toggle' ? before?.state !== 'on' : action !== 'light/turn_off'
+                if (attributes.brightness_pct !== undefined) attributes.brightness = Math.round(attributes.brightness_pct * 255 / 100)
+                return {state: on ? 'on' : 'off', attributes: {...before?.light, ...attributes},
+                  last_updated: new Date().toISOString()}
+              }
               return {state: typeof rawValue === 'boolean' ? (rawValue ? 'on' : 'off') : String(rawValue),
                 last_updated: new Date().toISOString()}
             }
@@ -543,7 +557,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     const lastUpdated = state?.last_updated ?? timestamp ?? null
     if (previous?.lastUpdated && lastUpdated) {
       const age = Date.parse(lastUpdated) - Date.parse(previous.lastUpdated)
-      if (age < 0 || (!fromEvent && age === 0 && (previous.constraints || previous.state !== state?.state))) return false
+      if (age < 0 || (!fromEvent && age === 0 && ((previous.constraints && (!entity.startsWith('light.') || previous.light)) || previous.state !== state?.state))) return false
     }
 
     const value = state?.state ?? null
@@ -567,6 +581,14 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       previous.constraints.options.every((option, index) => option === metadata.options[index]) ? previous.constraints : metadata
     const next = {state: value, previousState, lastUpdated, lastChanged, constraints,
       friendlyName: state?.attributes?.friendly_name ?? previous?.friendlyName ?? null}
+    if (entity.startsWith('light.')) {
+      const light = state?.attributes ? lightAttributes(state.attributes) : previous?.light
+      next.light = JSON.stringify(light) === JSON.stringify(previous?.light) ? previous?.light : light
+      const oldLight = lightValue(previous?.state, previous?.light)
+      const newLight = lightValue(value, next.light)
+      next.previousLight = previous && JSON.stringify(oldLight) !== JSON.stringify(newLight) ?
+        oldLight : previous?.previousLight ?? null
+    }
     if (previous && Object.keys(next).every(key => next[key] === previous[key])) return false
     readings[entity] = next
     return true
@@ -707,7 +729,10 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         if (tag === undefined) continue
         if (script.validEventsOnly && valueStatus(new_state?.state, object.type) !== 'valid') continue
         const task = {hook: 'onEvent', event: {entityId: entity_id, alias: object.alias, tag, tags: object.tags,
-          timestamp, state: new_state?.state, previousState, type: object.type, invert: object.invert}}
+          timestamp, state: new_state?.state, previousState, type: object.type, invert: object.invert,
+          ...(object.type === 'rgb' ? {light: next[entity_id]?.light,
+            previousLight: event.data.old_state ? lightValue(previousState, lightAttributes(event.data.old_state.attributes)) :
+              next[entity_id]?.previousLight} : {})}}
         traffic.throttleEvent(script.id, script.eventThrottleMs ?? defaultTrafficLimits.eventThrottleMs,
           task, next => {
             if (active.has(script.id) && data.workspace.objects.some(item =>
@@ -936,9 +961,11 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       const objects = entities ? data.workspace.objects.filter(object => entities.has(object.entity)) : data.workspace.objects
       return named(objects, 'alias', ({entity, type, readOnly, invert}) => {
         const reading = readings[entity]
-        const writeType = readOnly ? null : writableType(entity)
+        const writeType = readOnly ? null : type === 'rgb' ? 'rgb' : writableType(entity)
         return {entity, writeType, constraints: reading?.constraints ?? valueConstraints(), writeValue: valueOf(reading?.state, writeType === 'select' ? 'text' : writeType, invert),
-          value: valueOf(reading?.state, type, invert), previousValue: valueOf(reading?.previousState, type, invert),
+          value: valueOf(reading?.state, type, invert, reading?.light),
+          previousValue: type === 'rgb' ? reading?.previousLight ?? null : valueOf(reading?.previousState, type, invert),
+          ...(type === 'rgb' ? {light: lightCapabilities(reading?.light)} : {}),
           lastUpdated: reading?.lastUpdated ?? null,
           lastChanged: reading?.lastChanged ?? null, friendlyName: reading?.friendlyName ?? null}
       })
@@ -960,9 +987,9 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         const object = data.workspace.objects.find(item => item.alias === alias && item.entity === entity)
         if (!object) throw new Error('Powiązanie obiektu zmieniło się. Odśwież tabelę.')
         if (object.readOnly) throw new Error('Obiekt tylko do odczytu: ' + alias)
-        const [action, body] = writeAction(entity, invertBoolean(value, object.invert))
+        const [action, body] = writeAction(entity, invertBoolean(value, object.invert), object.type)
         const result = await writeEntity(entity, action, body)
-        return {value: valueOf(result.state, object.type, object.invert)}
+        return {value: valueOf(result.state, object.type, object.invert, lightAttributes(result.attributes))}
       })
     },
     setScriptEnabled({id, enabled, revision}) {
@@ -1167,6 +1194,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
           if (previousState != null && typeof previousState !== 'string') throw new Error('Nieprawidłowy poprzedni stan.')
           event = {alias, state, previousState: previousState ?? readings[object.entity]?.state,
             tags: object.tags, type: object.type, invert: object.invert,
+            ...(object.type === 'rgb' ? {light: readings[object.entity]?.light} : {}),
             tag: eventTriggerTag(script, object), timestamp: new Date().toISOString()}
         }
         if (hook === 'onCommand') {

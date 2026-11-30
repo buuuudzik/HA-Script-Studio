@@ -314,3 +314,8 @@ input.active-switch:checked { background: #185c52; border-color: #185c52; }
 .category-add label, .category-row label { flex: 1 1 12rem; margin: 0; }
 .category-list { display: grid; gap: .65rem; margin-top: .85rem; }
 .category-row { padding-top: .55rem; border-top: 1px solid var(--line); }
+
+.light-dialog { width: min(560px, calc(100% - 2rem)); }
+.light-dialog [type="color"] { width: 100%; min-height: 2.6rem; }
+.light-dialog .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
+.light-swatch { display: inline-block; width: .85em; height: .85em; border: 1px solid var(--line); border-radius: 50%; margin-inline-end: .35em; vertical-align: -.04em; }

@@ -28,6 +28,7 @@ const members = {
     getEntityId: '() · Zwraca ID przypisanej encji Home Assistant',
     toJSON: '() · Zwraca alias, encję, wartość i status',
     getValue: '() · Zwraca bieżącą wartość',
+    getLightCapabilities: '() · Zwraca dostępne funkcje lampy RGB',
     getValueConstraints: '() · Zwraca min, max, step i dostępne opcje encji',
     getValueStatus: '() · Wyjaśnia dostępność i poprawność bieżącego stanu',
     isValueValid: '() · Sprawdza, czy bieżąca wartość jest poprawna',

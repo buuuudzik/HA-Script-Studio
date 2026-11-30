@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web ./web
-COPY event-triggers.mjs builtin-libraries.mjs backup-format.mjs ./
+COPY event-triggers.mjs builtin-libraries.mjs backup-format.mjs light-value.mjs ./
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:24-alpine

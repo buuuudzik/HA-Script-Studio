@@ -1,3 +1,4 @@
+import {lightAction, lightValue} from './light-value.mjs'
 import {COMMAND_EVENT} from './event-triggers.mjs'
 
 const token = process.env.SUPERVISOR_TOKEN
@@ -24,7 +25,8 @@ export function invertBoolean(value, invert) {
   return invert && typeof value === 'boolean' ? !value : value
 }
 
-export function valueOf(state, type, invert = false) {
+export function valueOf(state, type, invert = false, attributes) {
+  if (type === 'rgb') return lightValue(state, attributes)
   if (typeof state !== 'string' || state === 'unknown' || state === 'unavailable') return null
   if (type === 'text') return state
   if (type !== 'number' && (state === 'on' || state === 'off')) return invertBoolean(state === 'on', invert)
@@ -60,7 +62,8 @@ export function writableType(entity) {
   return null
 }
 
-export function writeAction(entity, value) {
+export function writeAction(entity, value, valueType) {
+  if (valueType === 'rgb' && entity.startsWith('light.')) return lightAction(entity, value)
   const domain = entity.split('.')[0]
   const data = {entity_id: entity}
   const type = writableType(entity)

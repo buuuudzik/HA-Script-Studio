@@ -1,4 +1,4 @@
-# Script Studio 0.2.44
+# Script Studio 0.2.45
 
 ## Obiekty i biblioteki
 
@@ -358,3 +358,18 @@ Kliknij tag w tabeli lub wybierz **Obiekty → Zarządzaj tagami**. Podgląd pok
 W **Ustawienia → Kopia zapasowa** pobierzesz plik JSON zawierający obiekty, skrypty, biblioteki i ich opisy, `ctx`, `storage` oraz ustawienia silnika, kolejki komend i stabilizacji Home Assistant. Kopia nie zawiera logów, statystyk, historii encji ani wyboru języka w przeglądarce. Maksymalny rozmiar to 32 MiB.
 
 Załaduj plik kopii, sprawdź liczbę pozycji i wybierz **Przywróć kopię**. Po potwierdzeniu aplikacja zastępuje konfigurację i pamięć. Skrypty domyślnie zostają wyłączone. Opcja włączenia przywraca stan aktywności z kopii, a uruchomione skrypty otrzymują w `onInit` przyczynę `backup_restored`.
+
+## Oświetlenie RGB
+
+W edytorze obiektu wybierz typ **RGB (light)** i przypisz encję `light.*`. Przy dostępie **Odczyt i zapis** kliknij bieżącą wartość w tabeli. Sterowanie pokazuje tryby koloru, jasność, temperaturę barwową, efekty, przejście i błysk zależnie od możliwości zgłaszanych przez lampę.
+
+`getValue()` zwraca obiekt z polem `on` i dostępnymi atrybutami Home Assistant, np. `rgb_color`, `brightness` (0–255), `color_mode`, `color_temp_kelvin` i `effect`. Niedostępny stan zwraca `null`. Poprzednie wartości i historia używają tego samego formatu. Historia zawiera atrybuty zapisane przez Recorder. `getLightCapabilities()` podaje tryby, efekty, zakres temperatury oraz obsługę jasności, błysku i przejścia.
+
+```js
+const lamp = object.get('Salon_RGB');
+log(lamp.getValue(), lamp.getLightCapabilities());
+await lamp.setValue({ rgb_color: [255, 80, 25], brightness_pct: 40, transition: 2 });
+await lamp.setValue({ on: false, transition: 3 });
+```
+
+`setValue()` przyjmuje też `true`, `false`, tablicę RGB, kolor `#RRGGBB` lub `{toggle: true}`. W obiekcie komendy możesz podać jeden z formatów `rgb_color`, `rgbw_color`, `rgbww_color`, `hs_color`, `xy_color`, `color_name`, `color_temp_kelvin` lub `white`, a także ustawienia jasności, kroku jasności, profilu, efektu, przejścia i błysku obsługiwane przez standardowe akcje `light`. Zapisy korzystają ze wspólnej kolejki komend.
