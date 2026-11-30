@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Script Studio</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-content">
+      <div class="header-title">
+        <h1>Script Studio</h1>
+        <span id="connection"></span>
+      </div>
+      <nav aria-label="Sections">
+        <button data-tab="objects">Objects</button>
+        <button data-tab="libraries">Libraries</button>
+        <button data-tab="scripts">Scripts</button>
+        <button data-tab="console">Console</button>
+        <button data-tab="invocations">Invocations</button>
+        <button data-tab="logs">Logs and alerts</button>
+        <button data-tab="guide">API guide</button>
+        <button data-tab="settings">Settings</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <p id="message" role="status" hidden></p>
+    <section id="panel" aria-label="Editor"></section>
+  </main>
+</body>
+</html>

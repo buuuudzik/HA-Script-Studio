@@ -1,0 +1,313 @@
+import {readFileSync} from 'node:fs'
+import {builtinLibraries} from './builtin-libraries.mjs'
+import {parentPort, workerData} from 'node:worker_threads'
+import {Script, SourceTextModule, createContext} from 'node:vm'
+import {valueConstraints, valueOf, valueStatus, writeAction} from './ha.mjs'
+import {mobileNotification} from './mobile-notify.mjs'
+
+const cacheLimit = workerData.cacheMb * 1024 * 1024
+const codeCache = new Map()
+const initializeMemory = new Script('JSON.parse(serializedMemory)')
+let cacheBytes = 0
+let cacheHits = 0
+let workspace
+let reply
+let executing = false
+
+const builtinSources = new Map(builtinLibraries.map(({name, file}) =>
+  [name, readFileSync(new URL(file, import.meta.url), 'utf8')]))
+
+function cacheStats() {
+  return {entries: codeCache.size, bytes: cacheBytes, hits: cacheHits, heapUsed: process.memoryUsage().heapUsed}
+}
+
+function dropCache(key) {
+  cacheBytes -= codeCache.get(key).bytes
+  codeCache.delete(key)
+}
+
+function compiledModule(code, options) {
+  if (!cacheLimit) return new SourceTextModule(code, options)
+  const key = options.identifier + '\0' + code
+  const cached = codeCache.get(key)
+  if (cached) {
+    try {
+      const module = new SourceTextModule(code, {...options, cachedData: cached.data})
+      codeCache.delete(key)
+      codeCache.set(key, cached)
+      cacheHits++
+      return module
+    } catch (error) {
+      if (error.code !== 'ERR_VM_MODULE_CACHED_DATA_REJECTED') throw error
+      dropCache(key)
+    }
+  }
+  const module = new SourceTextModule(code, options)
+  const data = module.createCachedData()
+  const bytes = key.length * 2 + data.byteLength
+  if (bytes <= cacheLimit) {
+    while (codeCache.size >= 256 || cacheBytes + bytes > cacheLimit) {
+      dropCache(codeCache.keys().next().value)
+    }
+    codeCache.set(key, {data, bytes})
+    cacheBytes += bytes
+  }
+  return module
+}
+
+parentPort.on('message', message => {
+  if (message.type === 'clear-cache') {
+    codeCache.clear()
+    cacheBytes = cacheHits = 0
+    parentPort.postMessage({type: 'cache', stats: cacheStats()})
+  } else if (message.type === 'run') {
+    if (executing) {
+      parentPort.postMessage({runId: message.runId, done: true, error: 'Silnik już wykonuje skrypt.'})
+      return
+    }
+    executing = true
+    if (message.workspace) workspace = message.workspace
+    execute(message).catch(error => {
+      reply = undefined
+      parentPort.postMessage({runId: message.runId, done: true, error: String(error.message), stats: cacheStats()})
+    }).finally(() => { executing = false })
+  } else {
+    reply?.(message)
+  }
+})
+
+async function execute(job) {
+  const {source, states, context: savedContext, storage: savedStorage, trigger, failure, triggerAliases, runId, hook, commandPolicy, lifecycleInfo} = job
+  const {libraries, objects} = workspace
+  const started = performance.now()
+  const baseline = JSON.stringify({context: savedContext, storage: savedStorage})
+  const sandbox = createContext({serializedMemory: baseline})
+  const {context, storage} = initializeMemory.runInContext(sandbox)
+  delete sandbox.serializedMemory
+  const pending = new Map()
+  const operations = []
+  let sequence = 0
+  let finished = false
+  let generatedCommands = 0
+
+  reply = ({runId: idForRun, id, result, error}) => {
+    if (runId !== idForRun) return
+    const task = pending.get(id)
+    if (!task) return
+    pending.delete(id)
+    if (error) task.reject(new Error(error))
+    else task.resolve(result)
+  }
+
+  function call(method, ...args) {
+    if (finished) throw new Error('Wywołanie zostało zakończone.')
+    const id = ++sequence
+    const operation = new Promise((resolve, reject) => {
+      pending.set(id, {resolve, reject})
+      parentPort.postMessage({runId, id, method, args})
+    })
+    // Also wait for writes launched without await before committing state.
+    operation.catch(() => {})
+    operations.push(operation)
+    return operation
+  }
+
+  function reserveCommand() {
+    if (generatedCommands < commandPolicy.maxCommands) {
+      generatedCommands++
+      return true
+    }
+    if (commandPolicy.commandOverflow === 'skip') return false
+    throw new Error('Przekroczono limit setValue() i notify.mobile() na wywołanie: ' + commandPolicy.maxCommands)
+  }
+
+  const lifecycle = Object.freeze({
+    getReason: () => lifecycleInfo.reason,
+    getLastActiveAt: () => lifecycleInfo.lastActiveAt,
+    getInactiveMs: () => lifecycleInfo.inactiveMs,
+    getLastRunAt: () => lifecycleInfo.lastRunAt,
+    getLastRunAgeMs: () => lifecycleInfo.lastRunAgeMs,
+    getHomeAssistantStartedAt: () => lifecycleInfo.homeAssistantStartedAt,
+    getInfo: () => ({...lifecycleInfo}),
+  })
+
+  const notify = Object.freeze({
+    mobile(target, options) {
+      const operation = (async () => {
+        mobileNotification(target, options)
+        if (!reserveCommand()) return false
+        return call('notify-mobile', target, options)
+      })()
+      operation.catch(() => {})
+      return operation
+    },
+  })
+
+  function binding(alias) {
+    if (typeof alias !== 'string' || !Object.hasOwn(objects, alias)) throw new Error('Nieznany alias: ' + alias)
+    return objects[alias]
+  }
+
+  function getObject(alias) {
+    const {entity, type, readOnly, invert} = binding(alias)
+    return Object.freeze({
+      getAlias: () => alias,
+      getEntityId: () => entity,
+      getValue: () => valueOf(states[entity]?.state, type, invert),
+      getValueConstraints: () => valueConstraints(states[entity]?.attributes ?? states[entity]?.constraints),
+      getValueStatus: () => valueStatus(states[entity]?.state, type),
+      isValueValid: () => valueStatus(states[entity]?.state, type) === 'valid',
+      getPreviousValue: () => valueOf(states[entity]?.previous_state, type, invert),
+      getLastChanged: () => states[entity]?.last_changed ?? null,
+      getLastUpdated: () => states[entity]?.last_updated ?? null,
+      toJSON: () => ({
+        alias, entityId: entity, value: valueOf(states[entity]?.state, type, invert),
+        valueStatus: valueStatus(states[entity]?.state, type),
+      }),
+      setValue(value) {
+        const command = (async () => {
+          if (readOnly) throw new Error('Obiekt tylko do odczytu: ' + alias)
+          writeAction(entity, value)
+          if (!reserveCommand()) return false
+          const result = await call('set', alias, value)
+          if (result === false) return false
+          if (result) {
+            const before = states[entity]
+            const changed = result.state !== before?.state
+            states[entity] = {...result,
+              constraints: result.attributes ? undefined : valueConstraints(before?.attributes ?? before?.constraints),
+              previous_state: changed ? before?.state : before?.previous_state,
+              last_changed: result.last_changed ?? (changed ? result.last_updated : before?.last_changed)}
+          }
+        })()
+        command.catch(() => {})
+        return command
+      },
+    })
+  }
+
+  const object = Object.freeze({
+    get: getObject,
+    getTriggerAliases: () => [...triggerAliases],
+    getByTags(tagOrList, {match = 'all'} = {}) {
+      const tags = Array.isArray(tagOrList) ? tagOrList : [tagOrList]
+      if (!tags.every(tag => typeof tag === 'string' && tag.trim())) {
+        throw new Error('Tagi muszą być niepustym tekstem.')
+      }
+      if (match !== 'all' && match !== 'any') throw new Error('Tryb dopasowania to all lub any.')
+      if (!tags.length) return {}
+      const aliases = Object.entries(objects).filter(([, object]) => {
+        const hasTag = tag => object.tags.includes(tag.trim())
+        return match === 'all' ? tags.every(hasTag) : tags.some(hasTag)
+      })
+      return Object.fromEntries(aliases.map(([alias]) => [alias, getObject(alias)]))
+    },
+  })
+
+  const history = Object.freeze({
+    async get(aliasOrList, range = {}) {
+      const multiple = Array.isArray(aliasOrList)
+      const aliases = multiple ? [...new Set(aliasOrList)] : [aliasOrList]
+      const bindings = aliases.map(binding)
+      const now = Date.now()
+      const from = new Date(range.from ?? now - 86400000).toISOString()
+      const to = new Date(range.to ?? now).toISOString()
+      if (from >= to) throw new Error('Zakres historii wymaga from wcześniejszego niż to.')
+      if (!aliases.length) return {}
+      const series = await call('history', aliases, from, to)
+      const entries = bindings.map(({entity, type, invert}) => (series[entity] ?? []).map(entry => ({
+        value: valueOf(entry.state, type, invert),
+        timestamp: entry.last_changed ?? entry.last_updated,
+        lastUpdated: entry.last_updated ?? entry.last_changed,
+      })))
+      return multiple ? Object.fromEntries(aliases.map((alias, index) => [alias, entries[index]])) : entries[0]
+    },
+  })
+
+  const eventData = trigger ? {
+    value: valueOf(trigger.state, trigger.type, trigger.invert),
+    valueStatus: trigger.command === undefined ? valueStatus(trigger.state, trigger.type) : null,
+    previousValue: valueOf(trigger.previousState, trigger.type, trigger.invert),
+    alias: trigger.alias ?? null,
+    tag: trigger.tag ?? null,
+    tags: trigger.tags ?? [],
+    timestamp: trigger.timestamp,
+    ...(trigger.command !== undefined ? {command: trigger.command, payload: trigger.payload} : {}),
+  } : null
+
+  const event = eventData ? Object.freeze({
+    getValue: () => eventData.value,
+    getValueStatus: () => eventData.valueStatus,
+    isValueValid: () => eventData.valueStatus === 'valid',
+    getPreviousValue: () => eventData.previousValue,
+    getAlias: () => eventData.alias,
+    getTag: () => eventData.tag,
+    getTags: () => [...eventData.tags],
+    getTimestamp: () => eventData.timestamp,
+    getCommand: () => eventData.command ?? null,
+    getPayload: () => eventData.command === undefined ? null : structuredClone(eventData.payload),
+    toJSON: () => structuredClone(eventData),
+  }) : null
+
+  function emit(level, args) {
+    const text = args.map(value => {
+      if (typeof value === 'string') return value
+      try { return JSON.stringify(value) ?? String(value) } catch { return String(value) }
+    }).join(' ')
+    if (!finished) parentPort.postMessage({runId, level, text: text.slice(0, 4000)})
+  }
+
+  Object.assign(sandbox, {
+    ctx: context, context, storage, object, history, event, lifecycle, notify,
+    error: failure ? Object.freeze(failure) : null,
+    log: (...args) => emit('log', args),
+    alert: (...args) => emit('alert', args),
+  })
+  const modules = new Map()
+  function library(name) {
+    if (!modules.has(name)) {
+      const code = builtinSources.get(name) ?? (Object.hasOwn(libraries, name) ? libraries[name] : undefined)
+      if (code === undefined) throw new Error('Nieznana biblioteka: ' + name)
+      modules.set(name, compile(code, name))
+    }
+    return modules.get(name)
+  }
+  function compile(code, identifier) {
+    return compiledModule(code, {
+      context: sandbox, identifier,
+      async importModuleDynamically(name) {
+        const module = library(name)
+        if (module.status === 'unlinked') await module.link(library)
+        if (module.status === 'linked') await module.evaluate()
+        return module
+      },
+    })
+  }
+
+  let failureMessage
+  try {
+    const module = compile(source, 'hook:' + hook)
+    await module.link(library)
+    await module.evaluate()
+  } catch (error) {
+    failureMessage = String(error?.message ?? error)
+  }
+  await Promise.allSettled(operations)
+  finished = true
+  reply = undefined
+  try {
+    const state = JSON.stringify({context, storage}, (_key, value) => {
+      if (['undefined', 'function', 'symbol', 'bigint'].includes(typeof value)
+          || (typeof value === 'number' && !Number.isFinite(value))) {
+        throw new Error('ctx i storage wymagają wartości zgodnych z JSON.')
+      }
+      return value
+    })
+    if (Buffer.byteLength(state) > 1024 * 1024) throw new Error('Limit ctx i storage wynosi 1 MiB.')
+    parentPort.postMessage({runId, done: true, state: state === baseline ? undefined : state,
+        error: failureMessage, elapsed: performance.now() - started, stats: cacheStats()})
+  } catch (error) {
+    parentPort.postMessage({runId, done: true, error: String(error.message),
+        elapsed: performance.now() - started, stats: cacheStats()})
+  }
+}
