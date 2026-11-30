@@ -1,4 +1,4 @@
-import {parse} from 'espree'
+import {parseHookSource} from './hook-source.mjs'
 
 const equality = new Set(['===', '!==', '==', '!='])
 
@@ -25,7 +25,7 @@ function walk(node, visit) {
 export function studioReferences(source) {
   let ast
   try {
-    ast = parse(source, {ecmaVersion: 'latest', sourceType: 'module', range: true, loc: true})
+    ast = parseHookSource(source)
   } catch {
     return []
   }

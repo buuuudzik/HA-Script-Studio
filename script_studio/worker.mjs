@@ -1,3 +1,4 @@
+import {prepareHookSource} from './hook-source.mjs'
 import {lightAttributes, lightCapabilities, lightValue} from './light-value.mjs'
 import {readFileSync} from 'node:fs'
 import {builtinLibraries} from './builtin-libraries.mjs'
@@ -27,13 +28,14 @@ function dropCache(key) {
   codeCache.delete(key)
 }
 
-function compiledModule(code, options) {
-  if (!cacheLimit) return new SourceTextModule(code, options)
+function compiledModule(code, options, isHook) {
+  const prepare = () => isHook ? prepareHookSource(code) : code
+  if (!cacheLimit) return new SourceTextModule(prepare(), options)
   const key = options.identifier + '\0' + code
   const cached = codeCache.get(key)
   if (cached) {
     try {
-      const module = new SourceTextModule(code, {...options, cachedData: cached.data})
+      const module = new SourceTextModule(cached.source ?? code, {...options, cachedData: cached.data})
       codeCache.delete(key)
       codeCache.set(key, cached)
       cacheHits++
@@ -43,14 +45,16 @@ function compiledModule(code, options) {
       dropCache(key)
     }
   }
-  const module = new SourceTextModule(code, options)
+  const prepared = prepare()
+  const source = prepared === code ? undefined : prepared
+  const module = new SourceTextModule(prepared, options)
   const data = module.createCachedData()
-  const bytes = key.length * 2 + data.byteLength
+  const bytes = (key.length + (source?.length ?? 0)) * 2 + data.byteLength
   if (bytes <= cacheLimit) {
     while (codeCache.size >= 256 || cacheBytes + bytes > cacheLimit) {
       dropCache(codeCache.keys().next().value)
     }
-    codeCache.set(key, {data, bytes})
+    codeCache.set(key, {data, bytes, source})
     cacheBytes += bytes
   }
   return module
@@ -308,7 +312,7 @@ async function execute(job) {
     }
     return modules.get(name)
   }
-  function compile(code, identifier) {
+  function compile(code, identifier, isHook = false) {
     return compiledModule(code, {
       context: sandbox, identifier,
       async importModuleDynamically(name) {
@@ -317,12 +321,12 @@ async function execute(job) {
         if (module.status === 'linked') await module.evaluate()
         return module
       },
-    })
+    }, isHook)
   }
 
   let failureMessage
   try {
-    const module = compile(source, 'hook:' + hook)
+    const module = compile(source, 'hook:' + hook, true)
     await module.link(library)
     await module.evaluate()
   } catch (error) {

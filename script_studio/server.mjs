@@ -73,11 +73,11 @@ export function createApp(runtime, ingress = '172.30.32.2') {
         return send(200, readFileSync(new URL(guide, import.meta.url)), 'text/plain')
       }
       if (method === 'POST' && (path === '/api/code/lint' || path === '/api/code/format')) {
-        const {source} = await readJSON(request, 640 * 1024)
+        const {source, allowReturn} = await readJSON(request, 640 * 1024)
         if (typeof source !== 'string' || source.length > 100000) {
           return send(400, JSON.stringify({error: 'Kod musi zawierać do 100 000 znaków.'}))
         }
-        if (path === '/api/code/lint') return send(200, JSON.stringify({issues: lintCode(source, runtime.aliasCatalog())}))
+        if (path === '/api/code/lint') return send(200, JSON.stringify({issues: lintCode(source, runtime.aliasCatalog(), {allowReturn: allowReturn !== false})}))
         return send(200, JSON.stringify({source: await formatCode(source)}))
       }
       if (method === 'GET' && path === '/api/lifecycle') {

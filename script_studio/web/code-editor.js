@@ -39,7 +39,7 @@ export function mountEditor(parent, field, api, lintStatus, catalog, onChange) {
           return []
         }
         try {
-          const {issues} = await api('code/lint', 'POST', {source})
+          const {issues} = await api('code/lint', 'POST', {source, allowReturn: field.name !== 'code'})
           if (view.state.doc !== doc) return []
           const errors = issues.filter(issue => issue.severity === 'error').length
           lintStatus.textContent = issues.length ?
@@ -49,7 +49,7 @@ export function mountEditor(parent, field, api, lintStatus, catalog, onChange) {
             const to = issue.endLine == null ? Math.min(doc.length, from + 1) :
               Math.max(from, position(doc, issue.endLine, issue.endColumn))
             const explanation = issue.rule == null && /return.*outside of function/i.test(issue.message) ?
-              ' ' + t('Podskrypt jest modułem. Użyj warunku if albo przenieś return do funkcji.') : ''
+              ' ' + t('Biblioteka jest modułem. Użyj return wewnątrz funkcji.') : ''
             const location = issue.line == null ? '' :
               t('Wiersz') + ' ' + issue.line + ':' + (issue.column ?? 1) + ' · '
             return {from, to, severity: issue.severity, message: location + issue.message + explanation,

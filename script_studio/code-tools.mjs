@@ -1,8 +1,10 @@
+import {hasEarlyReturn, parseHookSource} from './hook-source.mjs'
 import {Linter} from 'eslint'
 import {format} from 'prettier'
 import {studioReferences} from './references.mjs'
 
 const linter = new Linter()
+const hookParser = {parse: parseHookSource}
 const config = {
   languageOptions: {
     ecmaVersion: 'latest',
@@ -21,13 +23,23 @@ const config = {
   },
 }
 
-export function lintCode(source, catalog) {
-  const issues = linter.verify(source, config).map(
+export function lintCode(source, catalog, {allowReturn = true} = {}) {
+  const syntax = allowReturn ? {...config, languageOptions: {...config.languageOptions,
+    parser: hookParser}} : config
+  const issues = linter.verify(source, syntax).map(
     ({line, column, endLine, endColumn, message, severity, ruleId}) => ({
       line, column, endLine, endColumn, message, severity: severity === 2 ? 'error' : 'warning',
       rule: ruleId,
     }),
   )
+  if (allowReturn && /\breturn\b/.test(source) && /\bexport\b/.test(source) && !issues.some(issue => issue.rule == null && issue.severity === 'error')) {
+    const ast = parseHookSource(source)
+    const exported = ast.body.find(node => node.type.startsWith('Export'))
+    if (exported && hasEarlyReturn(ast)) {
+      issues.push({line: exported.loc.start.line, column: exported.loc.start.column + 1, severity: 'error',
+        rule: 'Script Studio', message: 'Top-level return and export cannot be combined in a hook.'})
+    }
+  }
   if (catalog && !issues.some(issue => issue.rule == null && issue.severity === 'error')) {
     for (const {kind, node, value} of studioReferences(source)) {
       if ((kind === 'alias' ? catalog.aliases : catalog.tags).has(value)) continue
