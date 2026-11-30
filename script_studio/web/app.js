@@ -2189,12 +2189,18 @@ function render() {
       await api('workspace', 'PUT', {workspace, revision: snapshot.revision, rename})
       await refresh()
       if (tab === section) {
+        const closeAfterSave = form.isConnected && section === 'objects' && !remove
         if (form.isConnected) {
-          selected = remove ? -1 : index
+          selected = remove || closeAfterSave ? -1 : index
           scriptDraft = undefined
-          if (remove) editorOpen = false
+          if (remove || closeAfterSave) editorOpen = false
         }
         render()
+        if (closeAfterSave) {
+          const target = panel.querySelector(`[data-editor-index="${index}"]:not([hidden] *)`) ??
+            panel.querySelector('[data-add-item]')
+          target?.focus()
+        }
       }
       notice(remove ? t('Usunięto.') : t('Zapisano.'))
     } catch (error) {
