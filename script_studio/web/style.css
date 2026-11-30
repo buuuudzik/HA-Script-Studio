@@ -335,3 +335,5 @@ input.active-switch:checked { background: #185c52; border-color: #185c52; }
 }
 .copy-icon::before { inset: 0 auto auto 0; }
 .copy-icon::after { inset: auto 0 0 auto; background: var(--surface); }
+
+.tag-manager form > label { width: 100%; }

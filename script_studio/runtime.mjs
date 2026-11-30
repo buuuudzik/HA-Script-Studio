@@ -21,6 +21,7 @@ const recordObject = value => value !== null && typeof value === 'object' && !Ar
 const named = (items, key, value = item => item) =>
   Object.fromEntries(items.map(item => [item[key], value(item)]))
 const validCategory = value => typeof value === 'string' && value.length > 0 && value.length <= 80 && value.trim() === value
+const validTagNotes = value => typeof value === 'string' && value.length <= 8000
 const categoryNames = workspace => [...new Set([...(workspace.categories ?? []),
   ...workspace.scripts.map(script => script.category).filter(Boolean)])]
 
@@ -110,6 +111,9 @@ export function validate(workspace) {
   require(workspace.categories === undefined || (Array.isArray(workspace.categories) &&
     workspace.categories.every(validCategory)), 'Nieprawidłowa lista kategorii.')
   require(categoryNames(workspace).length <= 500, 'Możesz zapisać maksymalnie 500 kategorii.')
+  require(workspace.tagNotes === undefined || (recordObject(workspace.tagNotes) &&
+    Object.entries(workspace.tagNotes).every(([tag, notes]) => validCategory(tag) && validTagNotes(notes))),
+  'Nieprawidłowe notatki tagów.')
 }
 
 function migrateSchedule(script) {
@@ -977,21 +981,30 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       for (const object of data.workspace.objects) {
         (object.tags.includes(tag) ? aliases : available).push(object.alias)
       }
-      return {aliases, available, revision: data.revision}
+      const notes = data.workspace.tagNotes ?? {}
+      return {aliases, available, notes: Object.hasOwn(notes, tag) ? notes[tag] : '', revision: data.revision}
     },
-    async addTagMembers({tag, aliases, revision}) {
+    async addTagMembers({tag, aliases, revision, notes}) {
       const members = this.tagMembers(tag)
       if (revision !== members.revision) throw new Error('Konfiguracja została zmieniona. Odśwież panel.')
       const known = new Set([...members.aliases, ...members.available])
-      if (!Array.isArray(aliases) || !aliases.length || aliases.length > 200 || !aliases.every(alias => known.has(alias))) {
+      if (notes !== undefined && !validTagNotes(notes)) throw new Error('Notatka tagu może mieć do 8000 znaków.')
+      if (!Array.isArray(aliases) || (!aliases.length && notes === undefined) || aliases.length > 200 || !aliases.every(alias => known.has(alias))) {
         throw new Error('Wybierz istniejące aliasy.')
       }
       const added = [...new Set(aliases)].filter(alias => !members.aliases.includes(alias))
-      if (!added.length) return {revision, added}
+      if (!added.length && (notes === undefined || notes === members.notes)) return {revision, added}
       const targets = new Set(added)
       const objects = data.workspace.objects.map(object =>
         targets.has(object.alias) ? {...object, tags: [...object.tags, tag]} : object)
-      return {revision: await this.update({...data.workspace, objects}, revision), added}
+      const workspace = {...data.workspace, objects}
+      if (notes !== undefined) {
+        const tagNotes = new Map(Object.entries(workspace.tagNotes ?? {}))
+        if (notes) tagNotes.set(tag, notes)
+        else tagNotes.delete(tag)
+        workspace.tagNotes = Object.fromEntries(tagNotes)
+      }
+      return {revision: await this.update(workspace, revision), added}
     },
     async entities() {
       if (!entityCatalog) await syncReadings(true)
@@ -1091,6 +1104,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         libraries: backup.workspace.libraries,
         scripts: backup.workspace.scripts.map(script => ({...script, enabled: enableScripts && script.enabled})),
         categories: backup.workspace.categories,
+        ...(backup.workspace.tagNotes === undefined ? {} : {tagNotes: backup.workspace.tagNotes}),
       }
       const restore = {
         contexts: backup.contexts, storage: backup.storage,

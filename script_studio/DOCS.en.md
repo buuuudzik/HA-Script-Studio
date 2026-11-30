@@ -1,4 +1,4 @@
-# Script Studio 0.2.50
+# Script Studio 0.2.51
 
 ## Objects and libraries
 
@@ -231,6 +231,8 @@ if (inTimeWindow('22:00', '06:00', {
 Enable **Invert boolean value** in the object editor to swap `true` and `false` for that alias. It applies to the table, current and previous values, history, `onEvent`, and writes. Writing `true` through an inverted alias sends an off command to the entity. Other aliases can use their own settings even if they point to the same entity. Unknown, unavailable, uninitialized, and invalid readings retain their prior value representation and status. Automatic type still interprets non-boolean readings as before.
 
 ## Manage tags
+
+Use **Tag notes** to describe what a tag is for. Notes are shared across all its aliases and included in backups.
 
 Click a tag or open **Objects → Manage tags** to see its current members. Search and select additional aliases, then choose **Assign selected aliases**. The other tags on each object are retained.
 

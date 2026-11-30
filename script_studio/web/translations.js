@@ -445,4 +445,7 @@ export const messages = {
   "Opis aliasu": {"en":"Alias description","de":"Aliasbeschreibung","es":"Descripción del alias"},
   "Opis aliasu może mieć do 240 znaków.": {"en":"Alias descriptions can contain up to 240 characters.","de":"Aliasbeschreibungen dürfen bis zu 240 Zeichen enthalten.","es":"Las descripciones de alias pueden tener hasta 240 caracteres."},
   "Alias, opis lub nazwa encji": {"en":"Alias, description, or entity name","de":"Alias, Beschreibung oder Entitätsname","es":"Alias, descripción o nombre de entidad"},
+  "Notatka tagu": {"en":"Tag notes","de":"Tag-Notizen","es":"Notas de la etiqueta"},
+  "Notatka tagu może mieć do 8000 znaków.": {"en":"Tag notes can contain up to 8000 characters.","de":"Tag-Notizen können bis zu 8000 Zeichen enthalten.","es":"Las notas de la etiqueta pueden tener hasta 8000 caracteres."},
+  "Nieprawidłowe notatki tagów.": {"en":"Invalid tag notes.","de":"Ungültige Tag-Notizen.","es":"Notas de etiqueta inválidas."},
 }

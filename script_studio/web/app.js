@@ -277,48 +277,59 @@ function openTagEditor(initialTag) {
   let sequence = 0
   let busy = false
   let changedWorkspace = false
-  const tags = [...new Set(snapshot.workspace.objects.flatMap(object => object.tags))]
+  const tags = [...new Set([...snapshot.workspace.objects.flatMap(object => object.tags),
+    ...Object.keys(snapshot.workspace.tagNotes ?? {})])]
     .sort((a, b) => a.localeCompare(b, language))
   const tagPicker = initialTag === undefined ? searchablePicker(t('Tagi'), () =>
     tags.map(value => ({value, label: value})), {placeholder: t('Szukaj tagu…'), onPick: load}) : null
 
-  async function load(tag, selected = []) {
+  async function load(tag, selected = [], draftNotes) {
     const request = ++sequence
     content.replaceChildren(el('p', t('Pobieranie aliasów…')))
     try {
-      const {aliases, available, revision} = await api('tag-aliases?' + new URLSearchParams({tag}))
+      const {aliases, available, revision, notes = ''} = await api('tag-aliases?' + new URLSearchParams({tag}))
       if (!dialog.open || request !== sequence) return
       const list = aliases.length ? el('ul', null, {class: 'tag-members'}) : el('p', t('Brak aliasów z tym tagiem.'))
       for (const alias of [...aliases].sort((a, b) => a.localeCompare(b, language))) list.append(el('li', alias))
       content.replaceChildren(el('h3', t('Przypisane aliasy')), list)
-      if (!available.length) {
-        content.append(el('p', t('Brak kolejnych aliasów do przypisania.')))
-        return
-      }
       const form = el('form')
-      const picker = referencePicker(t('Dodaj aliasy do tagu'), 'member', selected.filter(alias => available.includes(alias)), available)
-      const save = el('button', t('Przypisz wybrane aliasy'), {type: 'submit'})
+      const noteLabel = el('label', t('Notatka tagu'))
+      const noteField = el('textarea', null, {rows: 3, maxlength: 8000, name: 'tagNotes'})
+      noteField.value = draftNotes ?? notes
+      noteLabel.append(noteField)
+      form.append(noteLabel)
+      if (available.length) {
+        form.append(referencePicker(t('Dodaj aliasy do tagu'), 'member',
+          selected.filter(alias => available.includes(alias)), available))
+      } else form.append(el('p', t('Brak kolejnych aliasów do przypisania.')))
+      const save = el('button', t('Zapisz'), {type: 'submit'})
       let queued = []
       const selection = () => {
         queued = new FormData(form).getAll('member')
-        save.disabled = busy || !queued.length
+        save.disabled = busy || (!queued.length && noteField.value.trim() === notes)
+        save.textContent = noteField.value.trim() === notes && queued.length ? t('Przypisz wybrane aliasy') : t('Zapisz')
       }
-      form.append(picker, save)
+      form.append(save)
       form.addEventListener('input', selection)
       selection()
       form.addEventListener('submit', async event => {
         event.preventDefault()
-        if (busy || !queued.length) return
+        if (save.disabled) return
         busy = true
         close.disabled = true
         if (tagPicker) tagPicker.field.disabled = true
         selection()
         const requested = queued
+        const updatedNotes = noteField.value.trim()
         feedback.textContent = ''
         try {
-          const result = await api('tag-aliases', 'PUT', {tag, aliases: requested, revision})
-          changedWorkspace ||= Boolean(result.added.length)
-          if (result.added.length && snapshot.revision === revision) {
+          const result = await api('tag-aliases', 'PUT', {tag, aliases: requested, revision, notes: updatedNotes})
+          changedWorkspace ||= result.revision !== revision
+          if (result.revision !== revision && snapshot.revision === revision) {
+            const tagNotes = new Map(Object.entries(snapshot.workspace.tagNotes ?? {}))
+            if (updatedNotes) tagNotes.set(tag, updatedNotes)
+            else tagNotes.delete(tag)
+            snapshot.workspace.tagNotes = Object.fromEntries(tagNotes)
             const added = new Set(result.added)
             for (const object of snapshot.workspace.objects) if (added.has(object.alias)) object.tags.push(tag)
             snapshot.revision = result.revision
@@ -328,7 +339,7 @@ function openTagEditor(initialTag) {
           await load(tag)
         } catch (error) {
           feedback.textContent = error.message
-          if (error.message === t('Konfiguracja została zmieniona. Odśwież panel.')) await load(tag, requested)
+          if (error.message === t('Konfiguracja została zmieniona. Odśwież panel.')) await load(tag, requested, updatedNotes)
         } finally {
           busy = false
           close.disabled = false

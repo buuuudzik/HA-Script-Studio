@@ -1,4 +1,4 @@
-# Script Studio 0.2.50
+# Script Studio 0.2.51
 
 ## Obiekty i biblioteki
 
@@ -350,6 +350,8 @@ if (inTimeWindow('22:00', '06:00', {
 W edytorze obiektu **Odwróć wartość logiczną** zamienia `true` i `false` wyłącznie dla tego aliasu. Działa w tabeli, historii, bieżącej i poprzedniej wartości, `onEvent` oraz podczas zapisu. Przykład: jeżeli odwrócony alias ma ustawić `true`, aplikacja wysyła do encji polecenie wyłączenia. Pozostałe aliasy wskazujące tę samą encję mogą mieć własne ustawienia. `unknown`, `unavailable`, brak stanu i błędny stan zachowują dotychczasową wartość i status. Przy typie automatycznym liczby i tekst zachowują dotychczasową interpretację.
 
 ## Zarządzanie tagami
+
+Pole **Notatka tagu** pozwala opisać jego przeznaczenie. Notatka jest wspólna dla wszystkich aliasów danego tagu i trafia do kopii zapasowej.
 
 Kliknij tag w tabeli lub wybierz **Obiekty → Zarządzaj tagami**. Podgląd pokazuje aktualne przypisania. Wyszukaj i zaznacz kolejne aliasy, a potem wybierz **Przypisz wybrane aliasy**. Dodawanie tagu zachowuje inne tagi tych obiektów.
 
