@@ -29,8 +29,10 @@ nav [data-tab] {
   padding: .3rem .5rem; font-size: .875rem; line-height: 1.25;
 }
 nav [data-tab]:hover:not([aria-current="true"]) { border-color: var(--accent); }
-.tab-icon { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: .3rem;
-  background: color-mix(in srgb, currentColor 12%, transparent); font: 700 .875rem/1 ui-monospace, monospace; }
+.tab-icon {
+  display: grid; place-items: center; width: 1.15rem; height: 1.25rem;
+  font: 700 .875rem/1 ui-monospace, monospace;
+}
 nav [data-tab]:not([aria-current="true"]) .tab-icon { color: var(--accent); }
 button:disabled { opacity: .55; cursor: default; }
 form, .journal { padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }

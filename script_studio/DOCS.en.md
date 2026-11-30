@@ -1,4 +1,4 @@
-# Script Studio 0.2.56
+# Script Studio 0.2.57
 
 ## Objects and libraries
 
