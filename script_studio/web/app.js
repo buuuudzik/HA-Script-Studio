@@ -13,7 +13,7 @@ const keys = {objects: 'alias', libraries: 'name', scripts: 'id'}
 const panel = document.querySelector('#panel')
 const message = document.querySelector('#message')
 const tabLabels = {objects: 'Obiekty', libraries: 'Biblioteki', scripts: 'Skrypty', console: 'Konsola',
-  invocations: 'Wywołania', logs: 'Dziennik i alerty', guide: 'Instrukcja API', settings: 'Ustawienia'}
+  invocations: 'Wywołania', logs: 'Logi', guide: 'Instrukcja', settings: 'Ustawienia'}
 let tab = 'objects'
 let selected = -1
 let scriptQuery = ''
@@ -1271,7 +1271,7 @@ function apiGuide() {
       const response = await fetch('api/guide?language=' + guideLanguage)
       if (!response.ok) throw new Error(t('Nie udało się wczytać instrukcji API.'))
       const markdown = await response.text()
-      article.replaceChildren(el('h2', t('Instrukcja API')))
+      article.replaceChildren(el('h2', t('Instrukcja')))
       if (guideLanguage !== language) article.append(el('p', t('Instrukcja jest dostępna po angielsku lub polsku.')))
       const indexNav = el('nav', null, {class: 'guide-index', 'aria-label': t('Spis treści instrukcji')})
       indexNav.lang = guideLanguage
@@ -2272,7 +2272,7 @@ function render() {
     toolbar.append(search, filter, button(t('Odśwież'), async () => {
       try { await refreshView?.() } catch (error) { notice(error.message) }
     }), clear)
-    journal.append(el('h2', t('Dziennik i alerty')), toolbar, list)
+    journal.append(el('h2', t('Logi')), toolbar, list)
     show()
     panel.replaceChildren(journal)
     return
