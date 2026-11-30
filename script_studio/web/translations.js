@@ -121,6 +121,8 @@ export const messages = {
   "Ustaw wartość": {"en":"Set value","de":"Wert festlegen","es":"Establecer valor"},
   "Wczytywanie instrukcji…": {"en":"Loading guide…","de":"Anleitung wird geladen…","es":"Cargando guía…"},
   "Nie udało się wczytać instrukcji API.": {"en":"Could not load the API guide.","de":"API-Anleitung konnte nicht geladen werden.","es":"No se pudo cargar la guía de la API."},
+  "Szukaj w instrukcji": {"en":"Search the guide","de":"Anleitung durchsuchen","es":"Buscar en la guía"},
+  "Brak wyników w instrukcji.": {"en":"No results in the guide.","de":"Keine Ergebnisse in der Anleitung.","es":"No hay resultados en la guía."},
   "Instrukcja": {"en":"Guide","de":"Anleitung","es":"Guía"},
   "Spis treści instrukcji": {"en":"Guide contents","de":"Inhaltsverzeichnis","es":"Índice de la guía"},
   "Włączono skrypt.": {"en":"Script enabled.","de":"Skript aktiviert.","es":"Script activado."},

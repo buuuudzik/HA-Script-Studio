@@ -1273,9 +1273,13 @@ function apiGuide() {
       const markdown = await response.text()
       article.replaceChildren(el('h2', t('Instrukcja')))
       if (guideLanguage !== language) article.append(el('p', t('Instrukcja jest dostępna po angielsku lub polsku.')))
+      const search = input(t('Szukaj w instrukcji'), 'guideQuery', '',
+        {type: 'search', class: 'guide-search'})
+      const noResults = el('p', t('Brak wyników w instrukcji.'), {role: 'status', hidden: ''})
+      const sections = []
       const indexNav = el('nav', null, {class: 'guide-index', 'aria-label': t('Spis treści instrukcji')})
       indexNav.lang = guideLanguage
-      article.append(indexNav)
+      article.append(search, indexNav, noResults)
       let target = article
       for (const [index, block] of markdown.split(/```/).entries()) {
         if (index % 2) {
@@ -1295,13 +1299,15 @@ function apiGuide() {
             details.append(summary, target)
             article.append(details)
             details.open = !indexNav.childElementCount
-            indexNav.append(button(heading[2], () => {
+            const link = button(heading[2], () => {
               details.open = true
               const header = document.querySelector('.app-header').getBoundingClientRect()
               const top = details.getBoundingClientRect().top + window.scrollY - header.height - 12
               window.scrollTo({top})
               summary.focus({preventScroll: true})
-            }))
+            })
+            indexNav.append(link)
+            sections.push({details, link})
           } else if (heading) target.append(el('h3', heading[2]))
           else if (section.startsWith('- ')) {
             const list = el('ul')
@@ -1310,6 +1316,27 @@ function apiGuide() {
           } else target.append(guideText('p', section))
         }
       }
+      const normalize = text => text.toLocaleLowerCase(guideLanguage).replace(/\s+/g, ' ')
+      for (const section of sections) {
+        const parts = section.details.querySelectorAll('summary, h3, p, li, pre')
+        section.text = normalize(Array.from(parts, part => part.textContent).join(' '))
+      }
+      let searching = false
+      search.lastChild.addEventListener('input', event => {
+        const query = normalize(event.target.value.trim())
+        let visible = 0
+        for (const section of sections) {
+          const {details, link, text} = section
+          if (!searching && query) section.wasOpen = details.open
+          const matches = text.includes(query)
+          details.hidden = link.hidden = !matches
+          if (query && matches) details.open = true
+          else if (!query && searching) details.open = section.wasOpen
+          if (matches) visible++
+        }
+        searching = Boolean(query)
+        noResults.hidden = !searching || visible > 0
+      })
     } catch (error) {
       article.replaceChildren(el('p', error.message))
     }
