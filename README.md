@@ -1,12 +1,18 @@
-# Script Studio for Home Assistant
+# Home Assistant Apps
+
+[Polski](README.pl.md)
+
+## Script Studio
 
 **Write, test, and monitor JavaScript automations inside Home Assistant.**
 
 Put device-specific entity IDs behind stable aliases, share logic through libraries, and see what ran, how long it took, and where it failed. Script Studio runs as a Home Assistant OS app and opens from the sidebar through Ingress.
 
+[![Add to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Script-Studio)
+
 ![Script Studio object table with live values, previous values, and tags](script_studio/screenshots/objects.png)
 
-## What you can build
+### What you can build
 
 - **Automations that survive device swaps.** Assign an alias such as `Kitchen_Temperature` to an entity. Point the alias at a replacement sensor when you change hardware. Group objects with tags and reuse those groups in triggers and scripts.
 - **JavaScript with an editor built for Home Assistant.** Write modern JavaScript with `import` and `await`. The editor autocompletes the API, aliases, tags, libraries, and Companion notification targets. Format the code, see lint warnings, and manually test a hook with sample input.
@@ -16,9 +22,7 @@ Put device-specific entity IDs behind stable aliases, share logic through librar
 - **Portable backups.** Export and restore the workspace, library descriptions, runtime settings, and persistent memory from **Settings**.
 - **A place to see what happened.** Search logs and alerts, inspect or clear script memory from the console, and filter execution statistics by script or triggering entity.
 
-## Install on Home Assistant OS
-
-[![Add to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Script-Studio)
+### Install from the app store
 
 1. Click **Add to Home Assistant** and confirm. To add it manually, open **Settings → Apps → Install app → ⋮ → Repositories** and enter `https://github.com/buuuudzik/HA-Script-Studio`.
 2. Open **Script Studio** in the store, choose **Install**, then **Start** and **Open Web UI**. Enable **Show in sidebar** if you want a shortcut. Home Assistant builds the app on your device for `amd64` or `aarch64`.
@@ -33,7 +37,7 @@ If you already use the Samba installation, export a backup under **Script Studio
 
 [Home Assistant instructions for installing a local app](https://contributors.home-assistant.io/apps/guides/testing/#a-real-device)
 
-## Your first automation
+### Your first automation
 
 1. In **Objects**, add a temperature sensor with the alias `Kitchen_Temperature` and give it a **Read-only** access mode.
 2. In **Scripts**, select **Add script** and name it **Kitchen climate**. In **Triggers and execution**, add `Kitchen_Temperature` under **onEvent aliases** and enable **Run onEvent only for valid values**.
@@ -58,7 +62,7 @@ if (typeof value === 'number' && value >= 26 &&
 
 ![Invocation statistics and recent execution results](script_studio/screenshots/invocations.png)
 
-## Languages and API reference
+### Languages and API reference
 
 Script Studio follows the Home Assistant interface language when available. English is the fallback. Choose **Settings → Interface language** to override it in your browser. The interface is available in English, Polish, German, and Spanish.
 
