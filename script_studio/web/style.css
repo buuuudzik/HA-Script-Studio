@@ -23,6 +23,11 @@ button, input, select, textarea {
 }
 button { cursor: pointer; }
 button[aria-current="true"], button[type="submit"] { background: var(--accent); color: light-dark(white, #10231e); }
+nav [data-tab] { display: inline-flex; align-items: center; gap: .45rem; }
+nav [data-tab]:hover:not([aria-current="true"]) { border-color: var(--accent); }
+.tab-icon { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: .35rem;
+  background: color-mix(in srgb, currentColor 12%, transparent); font: 700 1rem/1 ui-monospace, monospace; }
+nav [data-tab]:not([aria-current="true"]) .tab-icon { color: var(--accent); }
 button:disabled { opacity: .55; cursor: default; }
 form, .journal { padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: .8rem; }
@@ -65,14 +70,15 @@ dialog::backdrop { background: #101917a6; }
 .modal-message { border-left: 3px solid var(--accent); padding-left: .75rem; }
 .entity-name { display: block; margin-top: .2rem; font-family: system-ui, sans-serif; }
 .log-toolbar label:has(select) { flex: 0 1 auto; }
-.objects table { table-layout: fixed; min-width: 36rem; }
-.objects table.show-object-entities { min-width: 48rem; }
+.objects table { table-layout: fixed; min-width: 44rem; }
+.objects table.show-object-entities { min-width: 55rem; }
 .objects thead th { white-space: normal; line-height: 1.3; }
 .objects table:not(.show-object-entities) thead th:nth-child(n) { width: auto; }
-.objects thead th:nth-child(1) { width: 20%; }
-.objects thead th:nth-child(2) { width: 27%; }
-.objects thead th:nth-child(3), .objects thead th:nth-child(4) { width: 9%; }
-.objects thead th:nth-child(5), .objects thead th:nth-child(6) { width: 12%; }
+.objects thead th:nth-child(1) { width: 17%; }
+.objects thead th:nth-child(2) { width: 23%; }
+.objects thead th:nth-child(n+3):nth-child(-n+5) { width: 10%; }
+.objects thead th:nth-child(6), .objects thead th:nth-child(7) { width: 11%; }
+.object-expected.has-expected-value { color: var(--accent); font-weight: 600; }
 .objects tbody th button {
   display: inline-block; max-width: 100%; font-size: .85rem; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; vertical-align: middle;

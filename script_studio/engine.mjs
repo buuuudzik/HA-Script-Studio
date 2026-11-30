@@ -14,6 +14,7 @@ export function createEngine() {
   let stats = null
   let lastRun = null
   let busy = false
+  let sendState
 
   function prewarm(settings) {
     if (worker) return worker
@@ -50,6 +51,9 @@ export function createEngine() {
 
   return {
     prewarm,
+    updateState(entity, state) {
+      sendState?.(entity, state)
+    },
     reset,
     clearCache() {
       if (stats) stats = {...stats, entries: 0, bytes: 0, hits: 0}
@@ -58,7 +62,7 @@ export function createEngine() {
     status() {
       return {running: Boolean(worker), stats, lastRun}
     },
-    async run({settings, configuration, payload, signal, onMessage}) {
+    async run({settings, configuration, payload, signal, onMessage, liveStates}) {
       signal.throwIfAborted()
       if (busy) throw new Error('Silnik już wykonuje skrypt.')
       const current = prewarm(settings)
@@ -95,6 +99,11 @@ export function createEngine() {
           signal.addEventListener('abort', onAbort, {once: true})
           const update = revision !== configuration.revision
           current.postMessage({type: 'run', runId, ...payload, workspace: update ? configuration.workspace : undefined})
+          if (liveStates) sendState = (entity, state) => {
+            if (!signal.aborted && Object.hasOwn(payload.states, entity)) {
+              current.postMessage({type: 'object-state', runId, entity, state})
+            }
+          }
           if (update) revision = configuration.revision
         })
         lastRun = {hook: payload.hook, workerMs: result.elapsed ?? null, dispatchMs: performance.now() - started}
@@ -105,6 +114,7 @@ export function createEngine() {
         throw error
       } finally {
         busy = false
+        sendState = undefined
         signal.removeEventListener('abort', onAbort)
         current.off('error', onError)
         current.off('exit', onExit)

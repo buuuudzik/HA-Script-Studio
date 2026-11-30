@@ -1,9 +1,11 @@
-export const defaultCommandSettings = Object.freeze({gapMs: 250, maxPending: 64})
+export const defaultCommandSettings = Object.freeze({gapMs: 250, maxPending: 64, expectedValueMs: 2000})
 export const defaultCommandPolicy = Object.freeze({maxCommands: 20, commandOverflow: 'reject'})
 
 export function validCommandSettings(settings) {
   return settings && Number.isInteger(settings.gapMs) && settings.gapMs >= 25 && settings.gapMs <= 60000 &&
-    Number.isInteger(settings.maxPending) && settings.maxPending >= 1 && settings.maxPending <= 200
+    Number.isInteger(settings.maxPending) && settings.maxPending >= 1 && settings.maxPending <= 200 &&
+    (settings.expectedValueMs === undefined || (Number.isInteger(settings.expectedValueMs) &&
+      settings.expectedValueMs >= 0 && settings.expectedValueMs <= 60000))
 }
 
 export function createCommandQueue(settings) {

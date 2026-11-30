@@ -1,4 +1,10 @@
 export const messages = {
+  "Wartość spodziewana": {"en":"Expected value","de":"Erwarteter Wert","es":"Valor esperado"},
+  "Czas wartości spodziewanej (ms)": {"en":"Expected value duration (ms)","de":"Dauer des erwarteten Werts (ms)","es":"Duración del valor esperado (ms)"},
+  "0 wyłącza wartość spodziewaną.": {"en":"0 disables the expected value.","de":"0 deaktiviert den erwarteten Wert.","es":"0 desactiva el valor esperado."},
+  "Zapisz ustawienia komend": {"en":"Save command settings","de":"Befehlseinstellungen speichern","es":"Guardar ajustes de comandos"},
+  "Zmiana jasności": {"en":"Brightness adjustment","de":"Helligkeit anpassen","es":"Ajuste de brillo"},
+  "Krok jasności (%)": {"en":"Brightness step (%)","de":"Helligkeitsschritt (%)","es":"Cambio de brillo (%)"},
   "Oczekiwanie na stabilizację Home Assistant…": {"en":"Waiting for Home Assistant to stabilize…","de":"Auf Stabilisierung von Home Assistant warten…","es":"Esperando a que Home Assistant se estabilice…"},
   "Odbiór zdarzeń HA aktywny": {"en":"Home Assistant event stream connected","de":"Ereignisverbindung zu Home Assistant aktiv","es":"Flujo de eventos de Home Assistant conectado"},
   "Łączenie ze strumieniem zdarzeń HA…": {"en":"Connecting to the Home Assistant event stream…","de":"Verbindung zum Ereignisstrom von Home Assistant…","es":"Conectando al flujo de eventos de Home Assistant…"},

@@ -1,4 +1,4 @@
-import {lightAttributes, lightCapabilities, lightValue} from './light-value.mjs'
+import {expectedCommandValue, lightAttributes, lightCapabilities, lightValue, resolveLightToggle} from './light-value.mjs'
 import {readFileSync, writeFileSync, renameSync} from 'node:fs'
 import {join} from 'node:path'
 import {invertBoolean, request, subscribe, valueConstraints, valueOf, valueStatus, writableType, writeAction} from './ha.mjs'
@@ -153,7 +153,10 @@ export function createRuntime(directory, ha = {request, subscribe}) {
   const invocations = createInvocationStats(join(directory, 'invocation-stats.json'))
   invocations.retain(new Set(data.workspace.scripts.map(script => script.id)))
   const engine = createEngine()
-  const commands = createCommandQueue(data.commandSettings ?? defaultCommandSettings)
+  const commandSettings = () => ({...defaultCommandSettings, ...data.commandSettings})
+  const commands = createCommandQueue(commandSettings())
+  const expectedCommands = new Map()
+  let expectedTimer
   const traffic = createTrafficLimits()
   const lifecycle = createLifecycle(join(directory, 'script-lifecycle.json'))
   const initReasons = new Map()
@@ -214,7 +217,12 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     } catch (error) {
       console.error('Zapis monitorowanych encji: ' + error.message)
     }
-    if (changed?.length) publish('objects', changed)
+    if (changed?.length) {
+      for (const entity of changed) {
+        if (expectedCommands.has(entity)) engine.updateState(entity, scriptReading(entity))
+      }
+      publish('objects', changed)
+    }
   }
 
   function serial(operation) {
@@ -270,15 +278,87 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     }
   }
 
+  function expectedCommand(entity) {
+    const command = expectedCommands.get(entity)
+    return command?.expiresAt > Date.now() ? command : undefined
+  }
+
+  function scriptReading(entity, includeExpected = true) {
+    const reading = readings[entity]
+    const command = includeExpected ? expectedCommand(entity) : undefined
+    return {
+      state: reading?.state, previous_state: reading?.previousState,
+      last_updated: reading?.lastUpdated, last_changed: reading?.lastChanged,
+      constraints: reading?.constraints, light: reading?.light, previousLight: reading?.previousLight,
+      expected: command && {...command.value, expiresAt: command.expiresAt},
+    }
+  }
+
+  function publishExpected(entity) {
+    engine.updateState(entity, scriptReading(entity))
+    publish('objects', [entity])
+  }
+
+  function scheduleExpectedExpiry() {
+    clearTimeout(expectedTimer)
+    if (!expectedCommands.size || stopping) return
+    const next = Math.min(...[...expectedCommands.values()].map(({expiresAt}) => expiresAt))
+    expectedTimer = setTimeout(() => {
+      const now = Date.now()
+      for (const [entity, command] of expectedCommands) {
+        if (command.expiresAt > now) continue
+        expectedCommands.delete(entity)
+        publishExpected(entity)
+      }
+      scheduleExpectedExpiry()
+    }, Math.max(0, next - Date.now()))
+    expectedTimer.unref()
+  }
+
   async function writeEntity(entity, action, body) {
     requireUnlocked(entity)
-    const response = await ha.request('services/' + action, body)
+    const previous = expectedCommand(entity)
+    const before = previous?.value ?? readings[entity]
+    const [service, options] = resolveLightToggle(action, body, before?.state)
+    const value = expectedCommandValue(service, options, before?.state, before?.light)
+    let payload = options
+    if (previous && service === 'light/turn_on' && value?.light?.brightness !== undefined &&
+        (Object.hasOwn(options, 'brightness_step') || Object.hasOwn(options, 'brightness_step_pct'))) {
+      // Home Assistant may still have the brightness before the preceding command.
+      const {brightness_step, brightness_step_pct, ...absolute} = options
+      payload = {...absolute, brightness: value.light.brightness}
+    }
+    const duration = commandSettings().expectedValueMs
+    const sentAt = Date.now()
+    const command = !stopping && duration && value ?
+      {action: service, body: payload, value, sentAt, expiresAt: sentAt + duration} : null
+    if (command) {
+      expectedCommands.set(entity, command)
+      scheduleExpectedExpiry()
+      publishExpected(entity)
+    }
+
+    let response
+    try {
+      response = await ha.request('services/' + service, payload)
+    } catch (error) {
+      if (command && expectedCommands.get(entity) === command) {
+        if (previous?.expiresAt > Date.now()) expectedCommands.set(entity, previous)
+        else expectedCommands.delete(entity)
+        scheduleExpectedExpiry()
+        publishExpected(entity)
+      }
+      throw error
+    }
     const result = response.find(state => state.entity_id === entity) ??
       await ha.request('states/' + entity)
     changedDuringSync?.add(entity)
     const next = {...readings}
-    if (updateReading(next, entity, result)) persistReadings(next, [entity])
-    return result
+    if (updateReading(next, entity, result)) {
+      persistReadings(next, [entity])
+      if (expectedCommands.has(entity)) return
+    }
+    engine.updateState(entity, scriptReading(entity))
   }
 
   async function run(script, hook, {event, failure, testState, entries, initReason = null, source = script.hooks[hook]} = {}) {
@@ -307,12 +387,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     const log = (level, text) => record(script, hook, level, text, entries)
     try {
       const snapshot = Object.fromEntries([...new Set(Object.values(objects).map(({entity}) => entity))]
-        .filter(entity => readings[entity])
-        .map(entity => {
-          const reading = readings[entity]
-          return [entity, {state: reading.state, previous_state: reading.previousState,
-            last_updated: reading.lastUpdated, last_changed: reading.lastChanged, constraints: reading.constraints, light: reading.light, previousLight: reading.previousLight}]
-        }))
+        .map(entity => [entity, scriptReading(entity, !test)]))
       if (engineConfiguration?.revision !== data.revision) {
         engineConfiguration = {revision: data.revision, workspace: {
           objects, libraries: named(data.workspace.libraries, 'name', item => item.code),
@@ -321,6 +396,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       result = await engine.run({
         settings: data.engineSettings ?? defaultEngineSettings,
         configuration: engineConfiguration,
+        liveStates: !test,
         signal: controller.signal,
         payload: {source, hook, commandPolicy, lifecycleInfo: lifecycle.info(script.id, initReason), states: snapshot,
           context: testState?.context ?? (Object.hasOwn(data.contexts, script.id) ? data.contexts[script.id] : {}),
@@ -334,7 +410,6 @@ export function createRuntime(directory, ha = {request, subscribe}) {
             let entity
             let action
             let body
-            let rawValue
             let valueType
             let inverted
             let previewValue
@@ -349,7 +424,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
               inverted = object.invert
               if (method === 'set' || test) {
                 previewValue = method === 'invert' ? inverseValue(args[0], valueType, inverted) : args[0]
-                rawValue = invertBoolean(previewValue, inverted)
+                const rawValue = invertBoolean(previewValue, inverted)
                 const service = writeAction(entity, rawValue, valueType)
                 action = service[0]
                 body = service[1]
@@ -366,16 +441,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
                 return true
               }
               log('preview', target + ' → ' + JSON.stringify(previewValue))
-              if (valueType === 'rgb') {
-                const {entity_id, transition, flash, profile, ...attributes} = body
-                const before = readings[entity]
-                const on = action === 'light/toggle' ? before?.state !== 'on' : action !== 'light/turn_off'
-                if (attributes.brightness_pct !== undefined) attributes.brightness = Math.round(attributes.brightness_pct * 255 / 100)
-                return {state: on ? 'on' : 'off', attributes: {...before?.light, ...attributes},
-                  last_updated: new Date().toISOString()}
-              }
-              return {state: typeof rawValue === 'boolean' ? (rawValue ? 'on' : 'off') : String(rawValue),
-                last_updated: new Date().toISOString()}
+              return {action, body}
             }
             const minuteLimit = script.maxCommandsPerMinute ?? defaultTrafficLimits.maxCommandsPerMinute
             if (!traffic.allowWrite(script.id, minuteLimit)) {
@@ -385,13 +451,14 @@ export function createRuntime(directory, ha = {request, subscribe}) {
             return commands.enqueue(async () => {
               if (method === 'invert') {
                 requireUnlocked(entity)
-                const value = inverseValue(readings[entity]?.state, valueType, inverted)
+                const value = inverseValue((expectedCommand(entity)?.value ?? readings[entity])?.state, valueType, inverted)
                 const raw = invertBoolean(value, inverted)
                 const [service, payload] = writeAction(entity, raw, valueType)
-                return writeEntity(entity, service, payload)
+                await writeEntity(entity, service, payload)
+                return true
               }
-              if (!notification) return writeEntity(entity, action, body)
-              await ha.request('services/' + notification.service, notification.body)
+              if (!notification) await writeEntity(entity, action, body)
+              else await ha.request('services/' + notification.service, notification.body)
               return true
             }, controller.signal)
           }
@@ -1016,9 +1083,14 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       const lockedEntities = new Set(data.workspace.objects.filter(object => object.locked).map(object => object.entity))
       return named(objects, 'alias', ({entity, type, readOnly, invert}) => {
         const reading = readings[entity]
+        const command = expectedCommand(entity)
+        const expected = command?.value
+        const current = expected ?? reading
         const locked = lockedEntities.has(entity)
         const writeType = readOnly || locked ? null : type === 'rgb' ? 'rgb' : writableType(entity)
-        return {entity, writeType, locked, constraints: reading?.constraints ?? valueConstraints(), writeValue: valueOf(reading?.state, writeType === 'select' ? 'text' : writeType, invert),
+        return {entity, writeType, locked, constraints: reading?.constraints ?? valueConstraints(), writeValue: valueOf(current?.state, writeType === 'select' ? 'text' : writeType, invert, current?.light),
+          expectedValue: expected ? valueOf(expected.state, type, invert, expected.light) : null,
+          expectedCommand: command ? {action: command.action, body: command.body, sentAt: command.sentAt, expiresAt: command.expiresAt} : null,
           value: valueOf(reading?.state, type, invert, reading?.light),
           previousValue: type === 'rgb' ? reading?.previousLight ?? null : valueOf(reading?.previousState, type, invert),
           ...(type === 'rgb' ? {light: lightCapabilities(reading?.light)} : {}),
@@ -1031,8 +1103,9 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     },
     configureCommands(settings) {
       if (stopping) throw new Error('Aplikacja jest zatrzymywana.')
-      if (!validCommandSettings(settings)) throw new Error('Ustaw odstęp od 25 do 60000 ms i kolejkę od 1 do 200 komend.')
-      const next = {gapMs: settings.gapMs, maxPending: settings.maxPending}
+      if (!validCommandSettings(settings)) throw new Error('Ustaw odstęp od 25 do 60000 ms, kolejkę od 1 do 200 komend i czas wartości spodziewanej od 0 do 60000 ms.')
+      const next = {...commandSettings(), gapMs: settings.gapMs, maxPending: settings.maxPending,
+        expectedValueMs: settings.expectedValueMs ?? commandSettings().expectedValueMs}
       persist({...data, commandSettings: next})
       commands.configure(next)
       return commands.status()
@@ -1045,8 +1118,9 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         requireUnlocked(entity)
         if (object.readOnly) throw new Error('Obiekt tylko do odczytu: ' + alias)
         const [action, body] = writeAction(entity, invertBoolean(value, object.invert), object.type)
-        const result = await writeEntity(entity, action, body)
-        return {value: valueOf(result.state, object.type, object.invert, lightAttributes(result.attributes))}
+        await writeEntity(entity, action, body)
+        const current = expectedCommand(entity)?.value ?? readings[entity]
+        return {value: valueOf(current?.state, object.type, object.invert, current?.light)}
       })
     },
     setScriptEnabled({id, enabled, revision}) {
@@ -1084,7 +1158,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         format: backupFormat, version: backupVersion, createdAt: new Date().toISOString(),
         workspace: data.workspace, contexts: data.contexts, storage: data.storage,
         settings: {engine: data.engineSettings ?? defaultEngineSettings,
-          commands: data.commandSettings ?? defaultCommandSettings, lifecycle: lifecycleSettings()},
+          commands: commandSettings(), lifecycle: lifecycleSettings()},
       }
     },
     restoreBackup({backup, revision, enableScripts = false}) {
@@ -1109,7 +1183,8 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       const restore = {
         contexts: backup.contexts, storage: backup.storage,
         engineSettings: {heapMb: savedEngine.heapMb, cacheMb: savedEngine.cacheMb},
-        commandSettings: {gapMs: savedCommands.gapMs, maxPending: savedCommands.maxPending},
+        commandSettings: {gapMs: savedCommands.gapMs, maxPending: savedCommands.maxPending,
+          expectedValueMs: savedCommands.expectedValueMs ?? defaultCommandSettings.expectedValueMs},
         lifecycleSettings: {graceSeconds: savedLifecycle.graceSeconds, uptimeEntity: savedLifecycle.uptimeEntity},
       }
       return this.update(workspace, revision, undefined, restore)
@@ -1182,7 +1257,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
           initReasons.clear()
           initFailures.clear()
           commands.cancelPending()
-          commands.configure(data.commandSettings)
+          commands.configure(commandSettings())
           if (previousEngine.heapMb !== data.engineSettings.heapMb || previousEngine.cacheMb !== data.engineSettings.cacheMb) {
             await engine.reset()
           }
@@ -1201,6 +1276,10 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         lifecycle.retain(scriptIds)
         for (const id of initReasons.keys()) if (!scriptIds.has(id) || !after[id].enabled) initReasons.delete(id)
         for (const id of initFailures.keys()) if (!scriptIds.has(id) || !after[id].enabled) initFailures.delete(id)
+        for (const entity of expectedCommands.keys()) {
+          if (!monitored.has(entity)) expectedCommands.delete(entity)
+        }
+        scheduleExpectedExpiry()
         if (Object.keys(nextReadings).length !== Object.keys(readings).length) persistReadings(nextReadings)
         if (!monitored.size) readingsReady = true
         else if (newEntity) {
@@ -1283,6 +1362,8 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       clearInterval(calendarTimer)
       clearTimeout(readingsTimer)
       clearInterval(activeHeartbeat)
+      clearTimeout(expectedTimer)
+      expectedCommands.clear()
       for (const interval of timers.values()) clearInterval(interval)
       triggers.clear()
       pendingTriggers = 0

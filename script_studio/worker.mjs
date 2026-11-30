@@ -1,5 +1,5 @@
 import {prepareHookSource} from './hook-source.mjs'
-import {lightAttributes, lightCapabilities, lightValue} from './light-value.mjs'
+import {expectedCommandValue, lightAttributes, lightCapabilities, lightValue, resolveLightToggle} from './light-value.mjs'
 import {readFileSync} from 'node:fs'
 import {builtinLibraries} from './builtin-libraries.mjs'
 import {parentPort, workerData} from 'node:worker_threads'
@@ -96,8 +96,12 @@ async function execute(job) {
   let finished = false
   let generatedCommands = 0
 
-  reply = ({runId: idForRun, id, result, error}) => {
+  reply = ({type, runId: idForRun, id, result, error, entity, state}) => {
     if (runId !== idForRun) return
+    if (type === 'object-state') {
+      states[entity] = state
+      return
+    }
     const task = pending.get(id)
     if (!task) return
     pending.delete(id)
@@ -162,16 +166,19 @@ async function execute(job) {
       if (!reserveCommand()) return false
       const result = await call(method, alias, value)
       if (result === false) return false
-      if (result) {
+      if (result?.action) {
         const before = states[entity]
-        const changed = result.state !== before?.state
-        const light = entity.startsWith('light.') && result.attributes ? lightAttributes(result.attributes) : before?.light
-        const previousLight = entity.startsWith('light.') && JSON.stringify(lightValue(before?.state, before?.light)) !==
-          JSON.stringify(lightValue(result.state, light)) ? lightValue(before?.state, before?.light) : before?.previousLight
-        states[entity] = {...result, light, previousLight,
-          constraints: result.attributes ? undefined : valueConstraints(before?.attributes ?? before?.constraints),
+        const [action, body] = resolveLightToggle(result.action, result.body, before?.state)
+        const value = expectedCommandValue(action, body, before?.state, before?.light)
+        if (!value) return
+        const light = value.light ?? before?.light
+        const changed = value.state !== before?.state
+        const previousLight = JSON.stringify(lightValue(before?.state, before?.light)) !==
+          JSON.stringify(lightValue(value.state, light)) ? lightValue(before?.state, before?.light) : before?.previousLight
+        const now = new Date().toISOString()
+        states[entity] = {...before, ...value, light, previousLight, last_updated: now,
           previous_state: changed ? before?.state : before?.previous_state,
-          last_changed: result.last_changed ?? (changed ? result.last_updated : before?.last_changed)}
+          last_changed: changed ? now : before?.last_changed}
       }
     })()
     command.catch(() => {})
@@ -180,23 +187,32 @@ async function execute(job) {
 
   function getObject(alias) {
     const {entity, type, invert} = binding(alias)
+    const current = () => {
+      const reading = states[entity]
+      return reading?.expected?.expiresAt > Date.now() ? reading.expected : reading
+    }
+    const getValue = () => {
+      const reading = current()
+      return valueOf(reading?.state, type, invert, reading?.light)
+    }
+    const getValueStatus = () => valueStatus(current()?.state, type)
     return Object.freeze({
       getAlias: () => alias,
       getEntityId: () => entity,
-      getValue: () => valueOf(states[entity]?.state, type, invert, states[entity]?.light),
+      getValue,
       getValueConstraints: () => valueConstraints(states[entity]?.attributes ?? states[entity]?.constraints),
-      getValueStatus: () => valueStatus(states[entity]?.state, type),
-      isValueValid: () => valueStatus(states[entity]?.state, type) === 'valid',
+      getValueStatus,
+      isValueValid: () => getValueStatus() === 'valid',
       getPreviousValue: () => type === 'rgb' ? states[entity]?.previousLight ?? null : valueOf(states[entity]?.previous_state, type, invert),
       ...(type === 'rgb' ? {getLightCapabilities: () => lightCapabilities(states[entity]?.light)} : {}),
       getLastChanged: () => states[entity]?.last_changed ?? null,
       getLastUpdated: () => states[entity]?.last_updated ?? null,
       toJSON: () => ({
-        alias, entityId: entity, value: valueOf(states[entity]?.state, type, invert, states[entity]?.light),
-        valueStatus: valueStatus(states[entity]?.state, type),
+        alias, entityId: entity, value: getValue(),
+        valueStatus: getValueStatus(),
       }),
       setValue: value => writeObject(alias, 'set', value),
-      inverseValue: () => writeObject(alias, 'invert', states[entity]?.state),
+      inverseValue: () => writeObject(alias, 'invert', current()?.state),
     })
   }
 

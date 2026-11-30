@@ -47,6 +47,8 @@ Set separate throttles for `onEvent` and `onCommand`. Choose whether to queue ov
 
 Writes and mobile notifications use a shared command queue. Adjust its spacing and capacity under **Console**. Set per-script limits per invocation and per minute, with the option to reject or skip excess commands.
 
+When a command is sent, the **Objects** table shows its target under **Expected value**, alongside the current Home Assistant reading. During this window, `object.get(alias).getValue()` returns the expected value. A new command to the same entity replaces the target and restarts the timer. Set the duration for future commands under **Settings → Home Assistant command queue** (2000 ms by default, 0 disables it).
+
 ## Object, history, and event APIs
 
 ```js

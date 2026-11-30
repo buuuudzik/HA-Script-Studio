@@ -829,7 +829,7 @@ function editLight(item, reading, saveValue) {
   close.setAttribute('aria-label', t('Zamknij'))
   header.append(el('h2', item.alias), close)
   const {modes, brightness, effects, flash, transition, minKelvin, maxKelvin} = reading.light
-  const current = reading.value
+  const current = reading.expectedValue ?? reading.value
   const action = select(t('Zasilanie'), 'power', 'on', [['on', t('Włącz')], ['off', t('Wyłącz')], ['toggle', t('Przełącz wartość')]])
   const attributes = el('div', null, {class: 'fields'})
   const extras = el('div', null, {class: 'fields'})
@@ -867,17 +867,31 @@ function editLight(item, reading, saveValue) {
     const slider = input(t('Jasność (%)'), 'brightness_pct', Math.round((current?.brightness ?? 255) / 255 * 100), {type: 'range', min: 0, max: 100})
     const output = el('output', slider.lastChild.value + '%')
     slider.append(output)
-    slider.addEventListener('input', () => { output.textContent = slider.querySelector('input').value + '%'; slider.dataset.changed = '' })
-    attributes.append(slider)
+    const brightnessMode = select(t('Zmiana jasności'), 'brightnessMode', '',
+      [['', t('Bez zmiany')], ['brightness_pct', t('Jasność (%)')], ['brightness_step_pct', t('Krok jasności (%)')]])
+    const step = input(t('Krok jasności (%)'), 'brightness_step_pct', 0, {type: 'number', min: -100, max: 100, required: ''})
+    function showBrightnessFields() {
+      slider.hidden = brightnessMode.lastChild.value !== 'brightness_pct'
+      step.hidden = brightnessMode.lastChild.value !== 'brightness_step_pct'
+      slider.querySelector('input').disabled = attributes.hidden || slider.hidden
+      step.lastChild.disabled = attributes.hidden || step.hidden
+    }
+    slider.addEventListener('input', () => { output.textContent = slider.querySelector('input').value + '%' })
+    brightnessMode.addEventListener('change', showBrightnessFields)
+    attributes.append(brightnessMode, slider, step)
+    showBrightnessFields()
   }
   if (effects.length) attributes.append(select(t('Efekt'), 'effect', '', [['', t('Bez zmiany')], ...effects.map(effect => [effect, effect])]))
   attributes.append(input(t('Profil światła'), 'profile', '', {maxlength: 255}))
   if (transition) extras.append(input(t('Przejście (s)'), 'transition', '', {type: 'number', min: 0, max: 6553, step: 'any'}))
   if (flash) extras.append(select(t('Błysk'), 'flash', '', [['', '—'], ['short', t('Krótki')], ['long', t('Długi')]]))
   function changeAction() {
-    const off = action.lastChild.value === 'off'
+    const power = action.lastChild.value
+    const off = power === 'off' || (power === 'toggle' && current?.on === true)
     attributes.hidden = fields.hidden = off
-    for (const input of [...attributes.querySelectorAll('input,select'), ...fields.querySelectorAll('input')]) input.disabled = off
+    for (const input of [...attributes.querySelectorAll('input,select'), ...fields.querySelectorAll('input')]) {
+      input.disabled = off || Boolean(input.closest('label[hidden]'))
+    }
   }
   action.addEventListener('change', changeAction)
   const error = el('p', null, {role: 'status'})
@@ -895,11 +909,12 @@ function editLight(item, reading, saveValue) {
     if (key === 'rgb_color') value[key] = data.get('color').slice(1).match(/../g).map(channel => parseInt(channel, 16))
     else if (Object.hasOwn(colorFields, key)) value[key] = data.getAll('channel').map(Number)
     else if (key) value[key] = key === 'color_name' ? data.get('color').trim() : Number(data.get('color'))
-    for (const field of ['effect', 'flash', 'profile', 'transition', 'brightness_pct']) {
+    for (const field of ['effect', 'flash', 'profile']) {
+      if (data.get(field)) value[field] = data.get(field)
+    }
+    for (const field of ['transition', 'brightness_pct', 'brightness_step_pct']) {
       const setting = data.get(field)
-      if (setting && (field !== 'brightness_pct' || attributes.querySelector('[data-changed]'))) {
-        value[field] = ['transition', 'brightness_pct'].includes(field) ? Number(setting) : setting
-      }
+      if (setting !== null && setting !== '') value[field] = Number(setting)
     }
     save.disabled = true
     try { await saveValue(value); dialog.close() }
@@ -916,10 +931,15 @@ function objectValue(cell, value, empty) {
   if (value && typeof value === 'object' && typeof value.on === 'boolean') {
     const label = value.on ? t('Włączone') : t('Wyłączone')
     const level = value.on && value.brightness != null ? ' · ' + Math.round(value.brightness / 255 * 100) + '%' : ''
-    cell.textContent = label + level
-    if (value.on && value.rgb_color) {
+    const rgb = value.rgb_color ?? value.rgbw_color?.slice(0, 3) ?? value.rgbww_color?.slice(0, 3)
+    const color = rgb ? 'rgb(' + rgb.join(',') + ')' :
+      value.hs_color ? 'hsl(' + value.hs_color[0] + ' ' + value.hs_color[1] + '% 50%)' : value.color_name
+    const detail = value.color_temp_kelvin ? value.color_temp_kelvin + ' K' :
+      !color && value.xy_color ? 'XY ' + value.xy_color.join(', ') : value.color_name
+    cell.textContent = [label + level, value.on && detail, value.on && value.effect].filter(Boolean).join(' · ')
+    if (value.on && color) {
       const swatch = el('span', null, {class: 'light-swatch', 'aria-hidden': 'true'})
-      swatch.style.backgroundColor = 'rgb(' + value.rgb_color.join(',') + ')'
+      swatch.style.backgroundColor = color
       cell.prepend(swatch)
     }
     cell.dataset.valueState = value.on ? 'normal' : 'muted'
@@ -1091,11 +1111,12 @@ function objectTable(items) {
     const friendly = el('small', null, {class: 'entity-name'})
     entity.append(identity, friendly)
     const previous = el('td', '—')
+    const expected = el('td', '—', {class: 'object-expected'})
     const updated = el('td', '—', {class: 'object-time'})
     const changed = el('td', '—', {class: 'object-time'})
-    row.append(alias, entity, value, previous, updated, changed, tags)
-    const entry = {row, value, previous, friendly, updated, changed, alias: item.alias,
-      sortValues: [item.alias, item.entity, null, null, null, null, csv(item.tags)]}
+    row.append(alias, entity, value, expected, previous, updated, changed, tags)
+    const entry = {row, value, expected, previous, friendly, updated, changed, alias: item.alias,
+      sortValues: [item.alias, item.entity, null, null, null, null, null, csv(item.tags)]}
     entry.control = button('', async () => {
       const reading = entry.reading
       if (entry.busy || !reading?.writeType) return
@@ -1158,14 +1179,14 @@ function objectTable(items) {
   manageTags.setAttribute('aria-haspopup', 'dialog')
   toolbar.append(search, add, manageTags, toggleEntities)
   const head = sortableHeaders('objects',
-    ['Alias', t('Encja'), t('Bieżąca wartość'), t('Poprzednia wartość'), t('Last updated'), t('Last changed'), t('Tagi')],
+    ['Alias', t('Encja'), t('Bieżąca wartość'), t('Wartość spodziewana'), t('Poprzednia wartość'), t('Last updated'), t('Last changed'), t('Tagi')],
     filter, toolbar)
   function updateEntityVisibility() {
     toggleEntities.setAttribute('aria-pressed', String(showObjectEntities))
     table.classList.toggle('show-object-entities', showObjectEntities)
     head.rows[0].cells[1].hidden = !showObjectEntities
     for (const {row} of rows) row.cells[1].hidden = !showObjectEntities
-    emptyCell.colSpan = showObjectEntities ? 7 : 6
+    emptyCell.colSpan = showObjectEntities ? 8 : 7
   }
   updateEntityVisibility()
   table.append(head, body)
@@ -1209,14 +1230,19 @@ function objectTable(items) {
       const match = indexed.get(alias)
       if (!match) continue
       const {item, entry} = match
-      const {previous, friendly, updated, changed} = entry
+      const {expected, previous, friendly, updated, changed} = entry
       const current = reading?.entity === item.entity ? reading : null
       displayValue(entry, current)
       const sortLight = light => light ? (light.on ? 1 + (light.brightness ?? 0) : 0) : null
-      entry.sortValues.splice(2, 4,
+      entry.sortValues.splice(2, 5,
         item.type === 'rgb' ? sortLight(current?.value) : current?.value,
+        item.type === 'rgb' ? sortLight(current?.expectedValue) : current?.expectedValue,
         item.type === 'rgb' ? sortLight(current?.previousValue) : current?.previousValue,
         timeValue(current?.lastUpdated), timeValue(current?.lastChanged))
+      objectValue(expected, current?.expectedValue, '—')
+      expected.classList.toggle('has-expected-value', current?.expectedValue != null)
+      const command = current?.expectedCommand
+      expected.title = command ? command.action + ' · ' + new Date(command.sentAt).toLocaleTimeString(language) : ''
       objectValue(previous, current?.previousValue, '—')
       updated.textContent = current?.lastUpdated ? new Date(current.lastUpdated).toLocaleString(language) : '—'
       changed.textContent = current?.lastChanged ? new Date(current.lastChanged).toLocaleString(language) : '—'
@@ -1716,18 +1742,26 @@ function commandQueuePanel() {
   const fields = el('div', null, {class: 'fields'})
   const gap = input(t('Odstęp między komendami (ms)'), 'gapMs', '', {type: 'number', min: 25, max: 60000, required: ''})
   const pending = input(t('Maks. oczekujących komend'), 'maxPending', '', {type: 'number', min: 1, max: 200, required: ''})
+  const expected = input(t('Czas wartości spodziewanej (ms)'), 'expectedValueMs', '',
+    {type: 'number', min: 0, max: 60000, required: ''})
+  expected.append(el('small', t('0 wyłącza wartość spodziewaną.')))
+  const expectedField = expected.querySelector('input')
   const controls = el('div', null, {class: 'actions'})
-  const save = el('button', t('Zapisz limity kolejki'), {type: 'submit'})
+  const save = el('button', t('Zapisz ustawienia komend'), {type: 'submit'})
   let loaded = false
 
   async function requestSettings(method = 'GET') {
     if (controls.querySelector('button:disabled')) return
     for (const button of controls.children) button.disabled = true
     try {
-      const body = method === 'PUT' ? {gapMs: Number(gap.lastChild.value), maxPending: Number(pending.lastChild.value)} : undefined
+      const body = method === 'PUT' ? {
+        gapMs: Number(gap.lastChild.value), maxPending: Number(pending.lastChild.value),
+        expectedValueMs: Number(expectedField.value),
+      } : undefined
       const state = await api('command-queue', method, body)
       gap.lastChild.value = state.settings.gapMs
       pending.lastChild.value = state.settings.maxPending
+      expectedField.value = state.settings.expectedValueMs
       status.textContent = t('Oczekujące: ') + state.pending + t(' · W trakcie: ') + (state.busy ? 1 : 0)
       loaded = true
     } catch (error) {
@@ -1740,7 +1774,7 @@ function commandQueuePanel() {
   panel.addEventListener('toggle', () => {
     if (panel.open && !loaded) requestSettings()
   })
-  fields.append(gap, pending)
+  fields.append(gap, pending, expected)
   controls.append(save, button(t('Odśwież stan kolejki'), () => requestSettings()))
   form.append(fields, controls, status)
   panel.append(el('summary', t('Kolejka komend Home Assistant')), form)
@@ -2052,7 +2086,9 @@ function renderLanguage() {
   document.documentElement.lang = language
   document.querySelector('.app-header nav').setAttribute('aria-label', t('Sekcje'))
   panel.setAttribute('aria-label', t('Edytor'))
-  for (const button of document.querySelectorAll('[data-tab]')) button.textContent = t(tabLabels[button.dataset.tab])
+  for (const button of document.querySelectorAll('[data-tab]')) {
+    button.querySelector('.tab-label').textContent = t(tabLabels[button.dataset.tab])
+  }
 }
 
 function languageSettings() {
@@ -2165,7 +2201,7 @@ function render() {
   }
   if (tab === 'settings') {
     const settings = el('div', null, {class: 'settings-view'})
-    settings.append(languageSettings(), backupSettings())
+    settings.append(languageSettings(), commandQueuePanel(), backupSettings())
     panel.replaceChildren(settings)
     return
   }

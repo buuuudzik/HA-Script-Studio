@@ -7,7 +7,7 @@ const numericFields = {
   brightness_step_pct: [-100, 100], color_temp_kelvin: [1, Infinity], white: [0, 255],
   transition: [0, 6553],
 }
-const stateFields = ['brightness', 'color_mode', 'color_temp_kelvin', 'effect', ...Object.keys(colorFields)]
+const stateFields = ['brightness', 'color_mode', 'color_temp_kelvin', 'effect', 'color_name', 'white', ...Object.keys(colorFields)]
 
 export function lightAttributes(attributes = {}) {
   return Object.fromEntries([...stateFields, 'supported_color_modes', 'supported_features',
@@ -60,4 +60,52 @@ export function lightAction(entity, value) {
     } else if (key !== 'flash' || !['short', 'long'].includes(setting)) invalid()
   }
   return ['light/' + (toggle ? 'toggle' : on === false ? 'turn_off' : 'turn_on'), {entity_id: entity, ...options}]
+}
+
+export function resolveLightToggle(action, body, state) {
+  if (action !== 'light/toggle' || (state !== 'on' && state !== 'off')) return [action, body]
+  if (state === 'off') return ['light/turn_on', body]
+  const {entity_id, transition, flash} = body
+  return ['light/turn_off', {entity_id, transition, flash}]
+}
+
+function percentToBrightness(percent) {
+  const scaled = percent * 255 / 100
+  const lower = Math.floor(scaled)
+  return scaled - lower === 0.5 && lower % 2 === 0 ? lower : Math.round(scaled)
+}
+
+export function expectedCommandValue(action, body, state, light) {
+  const operation = action.split('/')[1]
+  if (operation === 'set_value') return {state: String(body.value)}
+  if (operation === 'select_option') return {state: body.option}
+  if (operation === 'toggle') return null
+  if (operation !== 'turn_on' && operation !== 'turn_off') return null
+
+  if (!action.startsWith('light/')) return {state: operation === 'turn_on' ? 'on' : 'off'}
+  const {brightness, brightness_pct, brightness_step, brightness_step_pct, white, effect} = body
+  const previous = {...light}
+  if (operation === 'turn_off') return {state: 'off', light: previous}
+
+  const from = state === 'on' ? previous.brightness : 0
+  let level = brightness ?? white
+  if (brightness_pct !== undefined) level = percentToBrightness(brightness_pct)
+  if (from !== undefined && brightness_step !== undefined) {
+    level = Math.max(0, Math.min(255, from + brightness_step))
+  } else if (from !== undefined && brightness_step_pct !== undefined) {
+    const pct = Math.round(from * 100 / 255) + brightness_step_pct
+    level = percentToBrightness(Math.max(0, Math.min(100, pct)))
+  }
+  if (level !== undefined) previous.brightness = level
+  if (effect !== undefined) previous.effect = effect
+
+  const colorModes = {rgb_color: 'rgb', rgbw_color: 'rgbw', rgbww_color: 'rgbww', hs_color: 'hs',
+    xy_color: 'xy', color_temp_kelvin: 'color_temp', color_name: 'rgb', white: 'white'}
+  const color = Object.keys(colorModes).find(key => Object.hasOwn(body, key))
+  if (color) {
+    for (const key of Object.keys(colorModes)) delete previous[key]
+    previous[color] = body[color]
+    previous.color_mode = colorModes[color]
+  }
+  return {state: level === 0 ? 'off' : 'on', light: previous}
 }
