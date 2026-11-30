@@ -1,4 +1,4 @@
-# Script Studio 0.2.46
+# Script Studio 0.2.47
 
 ## Obiekty i biblioteki
 
@@ -386,3 +386,7 @@ if (event.isValueValid() && event.getValue()) {
 `pause(ms)` czeka podaną liczbę milisekund. Czekanie wlicza się do limitu wykonania. `object.setValue(alias, value)` działa jak `object.get(alias).setValue(value)`, z tymi samymi uprawnieniami i limitami kolejki.
 
 Przycisk **Pokaż diagnostykę** rozwija listę błędów i ostrzeżeń z numerami wierszy. Wybierz wpis i naciśnij Enter, aby przejść do kodu. Podskrypty są modułami JavaScript. Instrukcji `return` używaj wewnątrz funkcji.
+
+W `onEvent` możesz też wywołać `await event.setObjectValue(false)` albo `await event.inverseObjectValue()`. Pierwsza metoda zapisuje do aliasu zdarzenia. Druga odwraca bieżący stan logiczny albo zasilanie obiektu RGB. Odczyt przy odwracaniu odbywa się z cache w chwili wykonania komendy w kolejce. Obie metody wymagają aliasu i prawa zapisu. Stan nieznany lub niedostępny przy odwracaniu powoduje błąd bez wysłania komendy.
+
+Automatyczne podskrypty czekają na udane zakończenie `onInit`. Gdy inicjalizacja się nie powiedzie, `onError` może obsłużyć błąd, a automatyczne wyzwalacze pozostają wstrzymane. Ponowna inicjalizacja następuje m.in. po restarcie skryptu lub zmianie kodu. Test ręczny innego podskryptu najpierw wykonuje `onInit` na tej samej izolowanej pamięci testowej.

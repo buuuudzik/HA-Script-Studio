@@ -1,4 +1,4 @@
-# Script Studio 0.2.46
+# Script Studio 0.2.47
 
 ## Objects and libraries
 
@@ -267,3 +267,7 @@ if (event.isValueValid() && event.getValue()) {
 `pause(ms)` waits for the requested number of milliseconds and counts toward the invocation timeout. `object.setValue(alias, value)` is shorthand for `object.get(alias).setValue(value)` and uses the same access checks and command queue limits.
 
 **Show diagnostics** opens a list of errors and warnings with line numbers. Select an entry and press Enter to jump to its location. Each hook is a JavaScript module. Use `return` inside functions.
+
+In `onEvent`, you can also call `await event.setObjectValue(false)` or `await event.inverseObjectValue()`. The first writes to the event's alias. The second toggles the current boolean value or RGB power state. The toggle reads the cache when the command reaches the queue. Both methods require an alias and write access. Attempting to toggle an unknown or unavailable state fails without sending a command.
+
+Automatic hooks wait for `onInit` to finish successfully. If initialization fails, `onError` can handle the error and automatic triggers stay paused. Restart the script or change its code to retry. A manual test of another hook first runs `onInit` in the same isolated test memory.

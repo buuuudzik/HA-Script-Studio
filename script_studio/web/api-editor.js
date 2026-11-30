@@ -48,6 +48,8 @@ const members = {
     getTag: '() · Zwraca pierwszy pasujący tag',
     getTags: '() · Zwraca wszystkie tagi obiektu',
     getTimestamp: '() · Zwraca czas zdarzenia',
+    setObjectValue: '(value) · Zapisuje wartość do obiektu zdarzenia',
+    inverseObjectValue: '() · Przełącza bieżący stan obiektu zdarzenia',
     getCommand: '() · Zwraca nazwę komendy w onCommand',
     getPayload: '() · Zwraca dane przekazane z komendą',
     toJSON: '() · Zwraca dane zdarzenia jako obiekt',

@@ -433,4 +433,6 @@ export const messages = {
   "Podskrypt jest modułem. Użyj warunku if albo przenieś return do funkcji.": {"en": "A hook is a module. Use an if condition or put return inside a function.", "de": "Ein Hook ist ein Modul. Verwende eine if-Bedingung oder setze return in eine Funktion.", "es": "Un hook es un módulo. Usa una condición if o coloca return dentro de una función."},
   "(ms) · Czeka przez podany czas w milisekundach": {"en": "(ms) · Waits for the given duration in milliseconds", "de": "(ms) · Wartet die angegebene Dauer in Millisekunden", "es": "(ms) · Espera la duración indicada en milisegundos"},
   "(alias, value) · Zapisuje wartość do aliasu": {"en": "(alias, value) · Writes a value to the alias", "de": "(alias, value) · Schreibt einen Wert an den Alias", "es": "(alias, value) · Escribe un valor en el alias"},
+  "(value) · Zapisuje wartość do obiektu zdarzenia": {"en":"(value) · Writes a value to the event object","de":"(value) · Schreibt einen Wert an das Ereignisobjekt","es":"(value) · Escribe un valor en el objeto del evento"},
+  "() · Przełącza bieżący stan obiektu zdarzenia": {"en":"() · Toggles the current state of the event object","de":"() · Schaltet den aktuellen Zustand des Ereignisobjekts um","es":"() · Alterna el estado actual del objeto del evento"},
 }

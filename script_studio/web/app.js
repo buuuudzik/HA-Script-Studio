@@ -2344,8 +2344,9 @@ function render() {
         if (restart.disabled) return
         restart.disabled = true
         try {
-          const {active} = await api('scripts/restart', 'POST', {id: savedItem.id})
-          notice(active ? t('Skrypt uruchomiono ponownie.') : t('Skrypt zostanie uruchomiony po synchronizacji Home Assistant.'))
+          const {active, error} = await api('scripts/restart', 'POST', {id: savedItem.id})
+          notice(error ? 'onInit · ' + error :
+            active ? t('Skrypt uruchomiono ponownie.') : t('Skrypt zostanie uruchomiony po synchronizacji Home Assistant.'))
         } catch (error) {
           notice(error.message)
         } finally {

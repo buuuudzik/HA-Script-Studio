@@ -30,6 +30,13 @@ function validLifecycleSettings(settings) {
     (!settings.uptimeEntity || entityPattern.test(settings.uptimeEntity))
 }
 
+function inverseValue(state, type, inverted) {
+  const current = valueOf(state, type, inverted)
+  const on = type === 'rgb' ? current?.on : current
+  if (typeof on !== 'boolean') throw new Error('Odwrócenie wymaga poprawnej wartości logicznej.')
+  return !on
+}
+
 export function validate(workspace) {
   function require(check, message) {
     if (!check) throw new Error(message)
@@ -141,6 +148,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
   const traffic = createTrafficLimits()
   const lifecycle = createLifecycle(join(directory, 'script-lifecycle.json'))
   const initReasons = new Map()
+  const initFailures = new Map()
   let activeHeartbeat
   let seenConnection = false
   let recovery = lifecycle.haStopped() ?
@@ -305,13 +313,15 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         async onMessage(message) {
           if (message.level) return log(message.level, message.text)
           const {method, args: [target, ...args]} = message
-          if (method === 'set' || method === 'notify-mobile') {
+          if (method === 'set' || method === 'invert' || method === 'notify-mobile') {
             let notification
             let entity
             let action
             let body
             let rawValue
             let valueType
+            let inverted
+            let previewValue
             if (method === 'notify-mobile') notification = mobileNotification(target, args[0])
             else {
               if (!Object.hasOwn(objects, target)) throw new Error('Nieznany alias: ' + target)
@@ -319,10 +329,14 @@ export function createRuntime(directory, ha = {request, subscribe}) {
               if (object.readOnly) throw new Error('Obiekt tylko do odczytu: ' + target)
               entity = object.entity
               valueType = object.type
-              rawValue = invertBoolean(args[0], object.invert)
-              const service = writeAction(entity, rawValue, valueType)
-              action = service[0]
-              body = service[1]
+              inverted = object.invert
+              if (method === 'set' || test) {
+                previewValue = method === 'invert' ? inverseValue(args[0], valueType, inverted) : args[0]
+                rawValue = invertBoolean(previewValue, inverted)
+                const service = writeAction(entity, rawValue, valueType)
+                action = service[0]
+                body = service[1]
+              }
             }
             if (sentCommands >= commandPolicy.maxCommands) {
               if (commandPolicy.commandOverflow === 'skip') return false
@@ -334,7 +348,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
                 log('preview', 'Powiadomienie → ' + target + ' · ' + notification.body.message)
                 return true
               }
-              log('preview', target + ' → ' + JSON.stringify(args[0]))
+              log('preview', target + ' → ' + JSON.stringify(previewValue))
               if (valueType === 'rgb') {
                 const {entity_id, transition, flash, profile, ...attributes} = body
                 const before = readings[entity]
@@ -352,6 +366,12 @@ export function createRuntime(directory, ha = {request, subscribe}) {
               throw new Error('Przekroczono limit setValue() i notify.mobile() na minutę: ' + minuteLimit)
             }
             return commands.enqueue(async () => {
+              if (method === 'invert') {
+                const value = inverseValue(readings[entity]?.state, valueType, inverted)
+                const raw = invertBoolean(value, inverted)
+                const [service, payload] = writeAction(entity, raw, valueType)
+                return writeEntity(entity, service, payload)
+              }
               if (!notification) return writeEntity(entity, action, body)
               await ha.request('services/' + notification.service, notification.body)
               return true
@@ -408,7 +428,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
   }
 
   function enqueue(script, task) {
-    if (stopping) return
+    if (stopping || !active.has(script.id)) return
     let queue = triggers.get(script.id)
     if (queue) {
       if (script.strategy === 'skip') return
@@ -468,8 +488,12 @@ export function createRuntime(directory, ha = {request, subscribe}) {
   async function activate(script, reason) {
     if (active.has(script.id) || stopping) return
     const epoch = lifecycleEpoch
-    await invoke(script, 'onInit', {initReason: reason})
+    const error = await invoke(script, 'onInit', {initReason: reason})
     if (stopping || epoch !== lifecycleEpoch) return
+    if (error) {
+      initFailures.set(script.id, error)
+      return
+    }
     lifecycle.activated(script.id, Date.now())
     initReasons.delete(script.id)
     active.add(script.id)
@@ -664,12 +688,13 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     const epoch = lifecycleEpoch
     if (recovery) {
       recovery = null
+      initFailures.clear()
       lifecycle.observeRecovery()
       publish('connection')
     }
     for (const script of data.workspace.scripts) {
       if (stopping || epoch !== lifecycleEpoch) break
-      if (!script.enabled || active.has(script.id)) continue
+      if (!script.enabled || active.has(script.id) || initFailures.has(script.id)) continue
       const reason = initReasons.get(script.id) ?? resumed ??
         (lifecycle.hasActivated(script.id) ? 'app_restart' : 'first_start')
       await activate(script, reason)
@@ -700,7 +725,8 @@ export function createRuntime(directory, ha = {request, subscribe}) {
 
   async function refreshInBackground() {
     await refreshReadings()
-    if (readingsReady && !stopping && (recovery || data.workspace.scripts.some(script => script.enabled && !active.has(script.id)))) {
+    if (readingsReady && !stopping && (recovery || data.workspace.scripts.some(script =>
+      script.enabled && !active.has(script.id) && !initFailures.has(script.id)))) {
       await serial(activateReadyScripts)
     }
   }
@@ -821,9 +847,10 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         const script = getScript(id)
         if (!script.enabled) throw new Error('Włącz skrypt przed restartem.')
         if (active.has(id)) await deactivate(script)
+        initFailures.delete(id)
         initReasons.set(id, 'script_restart')
         await activateReadyScripts()
-        return {active: active.has(id)}
+        return {active: active.has(id), error: initFailures.get(id) ?? null}
       })
     },
     mobileTargets() {
@@ -1122,6 +1149,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
           for (const id of active) detachScript(id)
           statuses.clear()
           initReasons.clear()
+          initFailures.clear()
           commands.cancelPending()
           commands.configure(data.commandSettings)
           if (previousEngine.heapMb !== data.engineSettings.heapMb || previousEngine.cacheMb !== data.engineSettings.cacheMb) {
@@ -1130,6 +1158,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         }
         for (const script of workspace.scripts) {
           if (!script.enabled || (!restore && !changed(script.id))) continue
+          initFailures.delete(script.id)
           const previous = Object.hasOwn(before, script.id) ? before[script.id] : null
           const reason = restore ? 'backup_restored' : previous?.enabled ? 'script_updated' :
             lifecycle.hasActivated(script.id) ? 'script_enabled' : 'first_start'
@@ -1140,6 +1169,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
         traffic.retain(scriptIds)
         lifecycle.retain(scriptIds)
         for (const id of initReasons.keys()) if (!scriptIds.has(id) || !after[id].enabled) initReasons.delete(id)
+        for (const id of initFailures.keys()) if (!scriptIds.has(id) || !after[id].enabled) initFailures.delete(id)
         if (Object.keys(nextReadings).length !== Object.keys(readings).length) persistReadings(nextReadings)
         if (!monitored.size) readingsReady = true
         else if (newEntity) {
@@ -1202,8 +1232,13 @@ export function createRuntime(directory, ha = {request, subscribe}) {
           if (!event) throw new Error('Podaj nazwę komendy (do 120 znaków).')
         }
         const entries = []
-        // Keep test changes across onError inside this test only.
-        const error = await invoke(script, hook, {testState: {}, entries, event,
+        // Initialize isolated test memory before running a different hook.
+        const testState = {}
+        if (hook !== 'onInit') {
+          const error = await invoke(script, 'onInit', {testState, entries, initReason: 'manual_test'})
+          if (error) return {error, logs: entries}
+        }
+        const error = await invoke(script, hook, {testState, entries, event,
           initReason: hook === 'onInit' ? 'manual_test' : null,
           failure: hook === 'onError' ? {message: 'Błąd testowy', hook: 'onSchedule'} : undefined})
         return {error, logs: entries}

@@ -150,8 +150,32 @@ async function execute(job) {
     return objects[alias]
   }
 
+  function writeObject(alias, method, value) {
+    const {entity, type, readOnly} = binding(alias)
+    const command = (async () => {
+      if (readOnly) throw new Error('Obiekt tylko do odczytu: ' + alias)
+      if (method === 'set') writeAction(entity, value, type)
+      if (!reserveCommand()) return false
+      const result = await call(method, alias, value)
+      if (result === false) return false
+      if (result) {
+        const before = states[entity]
+        const changed = result.state !== before?.state
+        const light = entity.startsWith('light.') && result.attributes ? lightAttributes(result.attributes) : before?.light
+        const previousLight = entity.startsWith('light.') && JSON.stringify(lightValue(before?.state, before?.light)) !==
+          JSON.stringify(lightValue(result.state, light)) ? lightValue(before?.state, before?.light) : before?.previousLight
+        states[entity] = {...result, light, previousLight,
+          constraints: result.attributes ? undefined : valueConstraints(before?.attributes ?? before?.constraints),
+          previous_state: changed ? before?.state : before?.previous_state,
+          last_changed: result.last_changed ?? (changed ? result.last_updated : before?.last_changed)}
+      }
+    })()
+    command.catch(() => {})
+    return command
+  }
+
   function getObject(alias) {
-    const {entity, type, readOnly, invert} = binding(alias)
+    const {entity, type, invert} = binding(alias)
     return Object.freeze({
       getAlias: () => alias,
       getEntityId: () => entity,
@@ -167,28 +191,7 @@ async function execute(job) {
         alias, entityId: entity, value: valueOf(states[entity]?.state, type, invert, states[entity]?.light),
         valueStatus: valueStatus(states[entity]?.state, type),
       }),
-      setValue(value) {
-        const command = (async () => {
-          if (readOnly) throw new Error('Obiekt tylko do odczytu: ' + alias)
-          writeAction(entity, value, type)
-          if (!reserveCommand()) return false
-          const result = await call('set', alias, value)
-          if (result === false) return false
-          if (result) {
-            const before = states[entity]
-            const changed = result.state !== before?.state
-            const light = entity.startsWith('light.') && result.attributes ? lightAttributes(result.attributes) : before?.light
-            const previousLight = entity.startsWith('light.') && JSON.stringify(lightValue(before?.state, before?.light)) !==
-              JSON.stringify(lightValue(result.state, light)) ? lightValue(before?.state, before?.light) : before?.previousLight
-            states[entity] = {...result, light, previousLight,
-              constraints: result.attributes ? undefined : valueConstraints(before?.attributes ?? before?.constraints),
-              previous_state: changed ? before?.state : before?.previous_state,
-              last_changed: result.last_changed ?? (changed ? result.last_updated : before?.last_changed)}
-          }
-        })()
-        command.catch(() => {})
-        return command
-      },
+      setValue: value => writeObject(alias, 'set', value),
     })
   }
 
@@ -243,12 +246,24 @@ async function execute(job) {
     ...(trigger.command !== undefined ? {command: trigger.command, payload: trigger.payload} : {}),
   } : null
 
+  function eventAlias() {
+    if (eventData.alias === null) throw new Error('Zdarzenie nie ma aliasu obiektu.')
+    return eventData.alias
+  }
+
   const event = eventData ? Object.freeze({
     getValue: () => eventData.value,
     getValueStatus: () => eventData.valueStatus,
     isValueValid: () => eventData.valueStatus === 'valid',
     getPreviousValue: () => eventData.previousValue,
     getAlias: () => eventData.alias,
+    async setObjectValue(value) {
+      return object.setValue(eventAlias(), value)
+    },
+    async inverseObjectValue() {
+      const alias = eventAlias()
+      return writeObject(alias, 'invert', states[binding(alias).entity]?.state)
+    },
     getTag: () => eventData.tag,
     getTags: () => [...eventData.tags],
     getTimestamp: () => eventData.timestamp,
