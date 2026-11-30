@@ -1,4 +1,4 @@
-# Script Studio 0.2.49
+# Script Studio 0.2.50
 
 ## Obiekty i biblioteki
 
@@ -394,3 +394,5 @@ Automatyczne podskrypty czekają na udane zakończenie `onInit`. Gdy inicjalizac
 ## Notatki i blokada obiektu
 
 W edytorze obiektu pole **Notatki** pozwala zapisać opis lub informacje serwisowe. Włącz **Zablokuj zapis do encji** i zapisz obiekt, aby zatrzymać sterowanie z Script Studio przez wszystkie aliasy tej encji. Odczyt, zdarzenia i historia nadal działają. Blokada obejmuje tabelę, konsolę, zapis w skryptach i komendy, które w chwili zapisu blokady nadal czekają w kolejce. Komenda wysłana wcześniej do Home Assistant może się jeszcze wykonać. Notatki i blokady są zachowywane w kopii zapasowej.
+
+W polu **Opis aliasu** możesz krótko wyjaśnić, co oznacza alias. Opis jest widoczny w tabeli i można po nim wyszukiwać.

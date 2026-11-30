@@ -1,5 +1,5 @@
 name: Script Studio
-version: "0.2.49"
+version: "0.2.50"
 slug: script_studio
 url: https://github.com/buuuudzik/HA-Script-Studio
 description: JavaScript automation workspace for Home Assistant

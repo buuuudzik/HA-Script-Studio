@@ -59,6 +59,8 @@ export function validate(workspace) {
   list(workspace.objects, 'alias', item => {
     require(typeof item.entity === 'string' && entityPattern.test(item.entity), 'Podaj ID encji, np. sensor.kuchnia.')
     require(strings(item.tags), 'Nieprawidłowe tagi obiektu.')
+    require(item.description === undefined || (typeof item.description === 'string' && item.description.length <= 240),
+      'Opis aliasu może mieć do 240 znaków.')
     require(item.notes === undefined || (typeof item.notes === 'string' && item.notes.length <= 8000),
       'Notatki obiektu mogą mieć do 8000 znaków.')
     require(item.locked === undefined || typeof item.locked === 'boolean', 'Nieprawidłowy stan blokady obiektu.')

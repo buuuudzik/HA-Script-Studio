@@ -1,4 +1,4 @@
-# Script Studio 0.2.49
+# Script Studio 0.2.50
 
 ## Objects and libraries
 
@@ -275,3 +275,5 @@ Automatic hooks wait for `onInit` to finish successfully. If initialization fail
 ## Object notes and write locks
 
 Use **Notes** in the object editor for descriptions or maintenance details. Enable **Block writes to entity** and save to block commands from Script Studio through every alias of that entity. Reads, events, and history remain available. The lock applies to table controls, the console, scripts, and commands still queued when the lock is saved. Commands already sent to Home Assistant can still take effect. Backups retain notes and locks.
+
+Use **Alias description** to summarize what the alias means. Descriptions appear in the object table and are searchable.

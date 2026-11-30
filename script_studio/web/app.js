@@ -240,7 +240,7 @@ function read(form, item) {
   const get = name => fields.get(name)
   if (tab === 'objects') return {alias: get('alias').trim(), entity: get('entity').trim(),
     tags: fields.getAll('tags'), type: get('type'), readOnly: get('access') === 'readOnly',
-    invert: fields.has('invert'), locked: fields.has('locked'), notes: get('notes')}
+    invert: fields.has('invert'), locked: fields.has('locked'), notes: get('notes'), description: get('description').trim()}
   if (tab === 'libraries') return {name: get('name').trim(), version: get('version').trim(),
     description: get('description').trim(), code: get('code')}
   return {
@@ -1058,6 +1058,7 @@ function objectTable(items) {
     if (index === selected) link.setAttribute('aria-current', 'true')
     const alias = el('th', null, {scope: 'row'})
     alias.append(link)
+    if (item.description) alias.append(el('small', item.description, {class: 'alias-description'}))
     if (lockedEntities.has(item.entity)) {
       alias.append(el('span', t('Zapis zablokowany'), {class: 'object-lock'}))
     }
@@ -1067,11 +1068,14 @@ function objectTable(items) {
     if (!item.tags.length) tags.textContent = '—'
     const entity = el('td', null, {class: 'object-entity'})
     const identity = el('div', null, {class: 'object-entity-id'})
-    const copy = button(t('Kopiuj'), async () => {
+    const copy = button(null, async () => {
       const copied = await copyText(item.entity)
       notice(copied ? t('Skopiowano ID encji: ') + item.entity : t('Skopiuj ręcznie ID encji: ') + item.entity)
     })
-    copy.setAttribute('aria-label', t('Kopiuj ID encji ') + item.entity)
+    copy.className = 'entity-copy'
+    copy.title = t('Kopiuj ID encji ') + item.entity
+    copy.setAttribute('aria-label', copy.title)
+    copy.append(el('span', null, {class: 'copy-icon', 'aria-hidden': 'true'}))
     identity.append(el('code', item.entity), copy)
     const friendly = el('small', null, {class: 'entity-name'})
     entity.append(identity, friendly)
@@ -1111,7 +1115,7 @@ function objectTable(items) {
     let matches = 0
     for (const [index, item] of items.entries()) {
       const {row, friendly} = rows[index]
-      row.hidden = ![item.alias, item.entity, friendly.textContent].some(text =>
+      row.hidden = ![item.alias, item.entity, item.description ?? '', friendly.textContent].some(text =>
         text.toLocaleLowerCase('pl').includes(query))
       if (!row.hidden) matches++
     }
@@ -1122,7 +1126,7 @@ function objectTable(items) {
   scroll.append(table)
   const toolbar = el('div', null, {class: 'list-toolbar'})
   const search = input(t('Szukaj obiektów'), 'objectQuery', objectQuery,
-    {type: 'search', placeholder: t('Alias lub nazwa encji')})
+    {type: 'search', placeholder: t('Alias, opis lub nazwa encji')})
   search.addEventListener('input', event => {
     objectQuery = event.target.value
     filter()
@@ -2243,6 +2247,7 @@ function render() {
   form.append(heading, fields)
   if (tab === 'objects') {
     objectIdentity(fields, item)
+    fields.append(input(t('Opis aliasu'), 'description', item.description, {maxlength: 240}))
     const valueType = select(t('Typ wartości'), 'type', item.type ?? 'auto',
       [['auto', t('Automatyczny')], ['boolean', t('Logiczny')], ['number', t('Liczba (typ)')], ['text', t('Tekst')], ['rgb', 'RGB (light)']])
     const invert = input(t('Odwróć wartość logiczną'), 'invert', item.invert, {type: 'checkbox', role: 'switch', class: 'active-switch'})

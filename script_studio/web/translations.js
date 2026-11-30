@@ -442,4 +442,7 @@ export const messages = {
   "Zapis do tej encji jest zablokowany.": {"en": "Writes to this entity are blocked.", "de": "Schreibzugriffe auf diese Entität sind gesperrt.", "es": "La escritura en esta entidad está bloqueada."},
   "Nieprawidłowy stan blokady obiektu.": {"en": "Invalid object lock state.", "de": "Ungültiger Sperrstatus des Objekts.", "es": "Estado de bloqueo del objeto no válido."},
   "Notatki obiektu mogą mieć do 8000 znaków.": {"en": "Object notes can contain up to 8,000 characters.", "de": "Objektnotizen dürfen bis zu 8.000 Zeichen enthalten.", "es": "Las notas del objeto pueden tener hasta 8000 caracteres."},
+  "Opis aliasu": {"en":"Alias description","de":"Aliasbeschreibung","es":"Descripción del alias"},
+  "Opis aliasu może mieć do 240 znaków.": {"en":"Alias descriptions can contain up to 240 characters.","de":"Aliasbeschreibungen dürfen bis zu 240 Zeichen enthalten.","es":"Las descripciones de alias pueden tener hasta 240 caracteres."},
+  "Alias, opis lub nazwa encji": {"en":"Alias, description, or entity name","de":"Alias, Beschreibung oder Entitätsname","es":"Alias, descripción o nombre de entidad"},
 }
