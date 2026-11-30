@@ -38,6 +38,7 @@ const members = {
     getLastUpdated: '() · Zwraca czas ostatniej aktualizacji',
     getLastChanged: '() · Zwraca czas ostatniej zmiany wartości',
     setValue: '(wartość) · Ustawia wartość w Home Assistant',
+    inverseValue: '() · Przełącza bieżący stan obiektu',
   },
   event: {
     getValue: '() · Zwraca wartość zdarzenia',

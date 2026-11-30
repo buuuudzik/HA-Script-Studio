@@ -1,4 +1,4 @@
-# Script Studio 0.2.51
+# Script Studio 0.2.52
 
 ## Objects and libraries
 
@@ -270,7 +270,7 @@ if (event.isValueValid() && event.getValue()) {
 
 **Show diagnostics** opens a list of errors and warnings with line numbers. Select an entry and press Enter to jump to its location. Use top-level `return` in a hook or the console to finish early. Hooks using it can import libraries. Put exports in a library.
 
-In `onEvent`, you can also call `await event.setObjectValue(false)` or `await event.inverseObjectValue()`. The first writes to the event's alias. The second toggles the current boolean value or RGB power state. The toggle reads the cache when the command reaches the queue. Both methods require an alias and write access. Attempting to toggle an unknown or unavailable state fails without sending a command.
+In `onEvent`, you can also call `await event.setObjectValue(false)` or `await event.inverseObjectValue()`. Outside an event, use `await object.get(alias).inverseValue()`. The first writes to the event's alias. The second toggles the current boolean value or RGB power state. The toggle reads the cache when the command reaches the queue. Both methods require an alias and write access. Attempting to toggle an unknown or unavailable state fails without sending a command.
 
 Automatic hooks wait for `onInit` to finish successfully. If initialization fails, `onError` can handle the error and automatic triggers stay paused. Restart the script or change its code to retry. A manual test of another hook first runs `onInit` in the same isolated test memory.
 

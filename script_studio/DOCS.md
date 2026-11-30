@@ -1,4 +1,4 @@
-# Script Studio 0.2.51
+# Script Studio 0.2.52
 
 ## Obiekty i biblioteki
 
@@ -389,7 +389,7 @@ if (event.isValueValid() && event.getValue()) {
 
 Przycisk **Pokaż diagnostykę** rozwija listę błędów i ostrzeżeń z numerami wierszy. Wybierz wpis i naciśnij Enter, aby przejść do kodu. Instrukcja `return` kończy bieżący podskrypt. Możesz jej użyć na najwyższym poziomie w podskryptach i w konsoli. Podskrypt z takim `return` może importować biblioteki. Deklaracje `export` przenieś do biblioteki.
 
-W `onEvent` możesz też wywołać `await event.setObjectValue(false)` albo `await event.inverseObjectValue()`. Pierwsza metoda zapisuje do aliasu zdarzenia. Druga odwraca bieżący stan logiczny albo zasilanie obiektu RGB. Odczyt przy odwracaniu odbywa się z cache w chwili wykonania komendy w kolejce. Obie metody wymagają aliasu i prawa zapisu. Stan nieznany lub niedostępny przy odwracaniu powoduje błąd bez wysłania komendy.
+W `onEvent` możesz też wywołać `await event.setObjectValue(false)` albo `await event.inverseObjectValue()`. Poza zdarzeniem użyj `await object.get(alias).inverseValue()`. Pierwsza metoda zapisuje do aliasu zdarzenia. Druga odwraca bieżący stan logiczny albo zasilanie obiektu RGB. Odczyt przy odwracaniu odbywa się z cache w chwili wykonania komendy w kolejce. Obie metody wymagają aliasu i prawa zapisu. Stan nieznany lub niedostępny przy odwracaniu powoduje błąd bez wysłania komendy.
 
 Automatyczne podskrypty czekają na udane zakończenie `onInit`. Gdy inicjalizacja się nie powiedzie, `onError` może obsłużyć błąd, a automatyczne wyzwalacze pozostają wstrzymane. Ponowna inicjalizacja następuje m.in. po restarcie skryptu lub zmianie kodu. Test ręczny innego podskryptu najpierw wykonuje `onInit` na tej samej izolowanej pamięci testowej.
 

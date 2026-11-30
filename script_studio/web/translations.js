@@ -448,4 +448,5 @@ export const messages = {
   "Notatka tagu": {"en":"Tag notes","de":"Tag-Notizen","es":"Notas de la etiqueta"},
   "Notatka tagu może mieć do 8000 znaków.": {"en":"Tag notes can contain up to 8000 characters.","de":"Tag-Notizen können bis zu 8000 Zeichen enthalten.","es":"Las notas de la etiqueta pueden tener hasta 8000 caracteres."},
   "Nieprawidłowe notatki tagów.": {"en":"Invalid tag notes.","de":"Ungültige Tag-Notizen.","es":"Notas de etiqueta inválidas."},
+  "() · Przełącza bieżący stan obiektu": {"en":"() · Toggles the current object state","de":"() · Schaltet den aktuellen Zustand des Objekts um","es":"() · Alterna el estado actual del objeto"},
 }

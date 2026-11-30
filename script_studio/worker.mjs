@@ -196,6 +196,7 @@ async function execute(job) {
         valueStatus: valueStatus(states[entity]?.state, type),
       }),
       setValue: value => writeObject(alias, 'set', value),
+      inverseValue: () => writeObject(alias, 'invert', states[entity]?.state),
     })
   }
 
@@ -265,8 +266,7 @@ async function execute(job) {
       return object.setValue(eventAlias(), value)
     },
     async inverseObjectValue() {
-      const alias = eventAlias()
-      return writeObject(alias, 'invert', states[binding(alias).entity]?.state)
+      return getObject(eventAlias()).inverseValue()
     },
     getTag: () => eventData.tag,
     getTags: () => [...eventData.tags],
