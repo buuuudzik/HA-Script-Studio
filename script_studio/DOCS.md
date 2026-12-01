@@ -1,4 +1,4 @@
-# Script Studio 0.2.57
+# Script Studio 0.2.58
 
 ## Obiekty i biblioteki
 
@@ -203,6 +203,8 @@ W **Wyzwalacze i wykonanie** ustaw limit `setValue()` dla pojedynczego wywołani
 ## Statystyki wywołań
 
 Zakładka **Wywołania** pokazuje liczbę uruchomień, średnią liczbę na godzinę, średni i najdłuższy czas wykonania oraz liczbę błędów i przekroczeń limitu. Wybierz ostatnią godzinę lub dobę i opcjonalnie konkretny skrypt. W dolnej tabeli widać czas, podskrypt, encję wyzwalającą i wynik ostatnich wykonań. Możesz zresetować statystyki pojedynczego skryptu lub wybranej encji. Gdy wybierzesz także skrypt, reset encji obejmie tylko wykonania tej encji w tym skrypcie. Encja jest przypisywana do `onEvent` i jego obsługi błędu.
+
+Kolumna **Wysłane komendy** podaje liczbę poleceń przekazanych do Home Assistant w danym wywołaniu, w tym zapisów encji, przełączeń i powiadomień. Podsumowanie **Z komendami** liczy wywołania, w których wysłano co najmniej jedno polecenie. Starsze wpisy bez danych mają oznaczenie „—”, a „≥” wskazuje niepełne dane w podsumowaniu.
 
 Każdy rzeczywiście uruchomiony podskrypt, w tym `onError`, ma osobny pomiar. Czas obejmuje przygotowanie, wykonanie i zapis wyniku. Kolejka, pominięte wyzwalacze, testy ręczne i konsola nie wchodzą do statystyk. Wyniki są liczone w pięciominutowych przedziałach, dlatego granica wybranego zakresu jest przybliżona. Aplikacja przechowuje do 60 000 zagregowanych przedziałów z ostatniej doby i do 200 ostatnich wykonań, zapisując je zbiorczo co 10 sekund i podczas kontrolowanego zatrzymania.
 

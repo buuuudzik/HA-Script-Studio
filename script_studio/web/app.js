@@ -1951,10 +1951,10 @@ function invocationView() {
   }
 
   const totals = invocationTable('invocationTotals',
-    [t('Skrypt'), t('Liczba'), t('Na godzinę'), t('Średni czas'), t('Najdłuższe'), t('Błędy'), t('Timeouty')],
+    [t('Skrypt'), t('Liczba'), t('Na godzinę'), t('Średni czas'), t('Najdłuższe'), t('Błędy'), t('Timeouty'), t('Z komendami')],
     t('Statystyki skryptów'), t('Brak skryptów.'))
   const recent = invocationTable('invocationRecent',
-    [t('Czas'), t('Skrypt'), t('Podskrypt'), t('Encja'), t('Czas trwania'), t('Wynik')],
+    [t('Czas'), t('Skrypt'), t('Podskrypt'), t('Encja'), t('Czas trwania'), t('Wysłane komendy'), t('Wynik')],
     t('Ostatnie wywołania'), t('Brak wywołań w tym zakresie.'))
 
   function show() {
@@ -1964,17 +1964,19 @@ function invocationView() {
     const names = new Map(payload.scripts.map(script => [script.id, script.name]))
     const stats = new Map(payload.totals.map(item => [item.id, item]))
     totals.update(payload.scripts.filter(script => !id || script.id === id).map(({id, name}) => {
-      const {count, avg, max, errors, timeouts} = stats.get(id) ?? {count: 0, errors: 0, timeouts: 0}
-      return {sortValues: [name, count, count / hours, avg, max, errors, timeouts],
-        display: [name, count, number.format(count / hours), ms(avg), ms(max), errors, timeouts]}
+      const {count, avg, max, errors, timeouts, withCommands, trackedCommands} = stats.get(id) ??
+        {count: 0, errors: 0, timeouts: 0, withCommands: 0, trackedCommands: 0}
+      const commandRuns = !count || trackedCommands === count ? withCommands : trackedCommands ? '≥' + withCommands : '—'
+      return {sortValues: [name, count, count / hours, avg, max, errors, timeouts, trackedCommands || !count ? withCommands : null],
+        display: [name, count, number.format(count / hours), ms(avg), ms(max), errors, timeouts, commandRuns]}
     }))
     const labels = {ok: 'OK', error: t('Błąd'), timeout: t('Przekroczono limit')}
     recent.update(payload.recent.filter(entry => !id || entry.id === id).map(entry => {
-      const {at, hook, duration} = entry
+      const {at, hook, duration, commands} = entry
       const name = names.get(entry.id) ?? entry.id
       const result = labels[entry.status]
-      return {resultStatus: entry.status, sortValues: [at, name, hook, entry.entity, duration, result],
-        display: [new Date(at).toLocaleString(language), name, hook, entry.entity ?? '—', ms(duration), result]}
+      return {resultStatus: entry.status, sortValues: [at, name, hook, entry.entity, duration, commands, result],
+        display: [new Date(at).toLocaleString(language), name, hook, entry.entity ?? '—', ms(duration), commands ?? '—', result]}
     }))
   }
 

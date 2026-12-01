@@ -1,4 +1,4 @@
-# Script Studio 0.2.57
+# Script Studio 0.2.58
 
 ## Objects and libraries
 
@@ -76,6 +76,8 @@ In `onEvent`, use `event.getAlias()`, `getTag()`, `getTags()`, `getTimestamp()`,
 Save the hook before running a **Manual test**. Select a hook and enter event or command data where applicable. Manual tests preview writes and notifications. The **Console** runs code in a selected script's scope and can send real writes. Its expandable memory panels show `ctx` for the current script and `storage` shared by all scripts. Both are persisted as JSON. You can clear either from the console.
 
 Use `log(...values)` for diagnostics and `alert(...values)` for entries in **Logs and alerts**. **Invocations** shows execution counts, durations, errors, and timeouts. Filter by script or triggering entity and reset the selected statistics. Engine timing, cache limits, and worker controls are under **Console**.
+
+**Commands sent** counts Home Assistant commands dispatched during each invocation, including entity writes, toggles, and notifications. **With commands** counts invocations that dispatched at least one command. A dash indicates missing data in older entries, and ≥ indicates partial totals.
 
 ## Recovery and lifecycle
 

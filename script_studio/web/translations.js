@@ -208,6 +208,8 @@ export const messages = {
   "Czas": {"en":"Time","de":"Zeit","es":"Hora"},
   "Czas trwania": {"en":"Duration","de":"Dauer","es":"Duración"},
   "Wynik": {"en":"Result","de":"Ergebnis","es":"Resultado"},
+  "Z komendami": {"en":"With commands","de":"Mit Befehlen","es":"Con comandos"},
+  "Wysłane komendy": {"en":"Commands sent","de":"Gesendete Befehle","es":"Comandos enviados"},
   "Ostatnie wywołania": {"en":"Recent invocations","de":"Letzte Aufrufe","es":"Ejecuciones recientes"},
   "Brak wywołań w tym zakresie.": {"en":"No invocations in this range.","de":"Keine Aufrufe in diesem Zeitraum.","es":"No hay ejecuciones en este periodo."},
   "Błąd": {"en":"Error","de":"Fehler","es":"Error"},

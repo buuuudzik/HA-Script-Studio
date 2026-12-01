@@ -316,7 +316,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     expectedTimer.unref()
   }
 
-  async function writeEntity(entity, action, body) {
+  async function writeEntity(entity, action, body, onDispatch) {
     requireUnlocked(entity)
     const previous = expectedCommand(entity)
     const before = previous?.value ?? readings[entity]
@@ -341,6 +341,7 @@ export function createRuntime(directory, ha = {request, subscribe}) {
 
     let response
     try {
+      onDispatch?.()
       response = await ha.request('services/' + service, payload)
     } catch (error) {
       if (command && expectedCommands.get(entity) === command) {
@@ -369,7 +370,9 @@ export function createRuntime(directory, ha = {request, subscribe}) {
       maxCommands: script.maxCommands ?? defaultCommandPolicy.maxCommands,
       commandOverflow: script.commandOverflow ?? defaultCommandPolicy.commandOverflow,
     }
-    let sentCommands = 0
+    let requestedCommands = 0
+    let dispatchedCommands = 0
+    const countDispatch = () => { dispatchedCommands++ }
     let fetchCalls = 0
     const track = !test && hook !== 'console'
     const startedAt = track ? performance.now() : 0
@@ -432,11 +435,11 @@ export function createRuntime(directory, ha = {request, subscribe}) {
                 body = service[1]
               }
             }
-            if (sentCommands >= commandPolicy.maxCommands) {
+            if (requestedCommands >= commandPolicy.maxCommands) {
               if (commandPolicy.commandOverflow === 'skip') return false
               throw new Error('Przekroczono limit setValue() i notify.mobile() na wywołanie: ' + commandPolicy.maxCommands)
             }
-            sentCommands++
+            requestedCommands++
             if (test) {
               if (notification) {
                 log('preview', 'Powiadomienie → ' + target + ' · ' + notification.body.message)
@@ -456,11 +459,14 @@ export function createRuntime(directory, ha = {request, subscribe}) {
                 const value = inverseValue((expectedCommand(entity)?.value ?? readings[entity])?.state, valueType, inverted)
                 const raw = invertBoolean(value, inverted)
                 const [service, payload] = writeAction(entity, raw, valueType)
-                await writeEntity(entity, service, payload)
+                await writeEntity(entity, service, payload, countDispatch)
                 return true
               }
-              if (!notification) await writeEntity(entity, action, body)
-              else await ha.request('services/' + notification.service, notification.body)
+              if (!notification) await writeEntity(entity, action, body, countDispatch)
+              else {
+                countDispatch()
+                await ha.request('services/' + notification.service, notification.body)
+              }
               return true
             }, controller.signal)
           }
@@ -498,11 +504,11 @@ export function createRuntime(directory, ha = {request, subscribe}) {
     try {
       if (state || entries.length) persist(next)
     } catch (error) {
-      if (track) invocations.record(script.id, hook, performance.now() - startedAt, 'error', undefined, event?.entityId)
+      if (track) invocations.record(script.id, hook, performance.now() - startedAt, 'error', undefined, event?.entityId, dispatchedCommands)
       throw error
     }
     if (track) invocations.record(script.id, hook, performance.now() - startedAt,
-      timedOut ? 'timeout' : result.error ? 'error' : 'ok', undefined, event?.entityId)
+      timedOut ? 'timeout' : result.error ? 'error' : 'ok', undefined, event?.entityId, dispatchedCommands)
     if (hook !== 'console' && (hook !== 'onError' || result.error)) {
       statuses.set(script.id, {hook, error: result.error ?? null, timestamp: new Date().toISOString()})
     }

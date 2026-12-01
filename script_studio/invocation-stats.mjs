@@ -90,11 +90,11 @@ export function createInvocationStats(file, {now = Date.now} = {}) {
     retain(ids) {
       remove(id => !ids.has(id))
     },
-    record(id, hook, duration, status, at = now(), entity = null) {
+    record(id, hook, duration, status, at = now(), entity = null, commands = 0) {
       const index = Math.floor(at / bucketMs)
       const key = bucketKey(index, id, entity)
       let bucket = buckets.get(key)
-      // Bucket layout: time index, script, entity, runs, elapsed, maximum, errors, timeouts.
+      // Bucket layout: time index, script, entity, runs, elapsed, maximum, errors, timeouts, runs with commands, runs tracked for commands.
       if (!bucket) {
         if (buckets.size >= bucketLimit) buckets.delete(buckets.keys().next().value)
         buckets.set(key, bucket = [index, id, entity, 0, 0, 0, 0, 0])
@@ -104,7 +104,9 @@ export function createInvocationStats(file, {now = Date.now} = {}) {
       bucket[5] = Math.max(bucket[5], duration)
       if (status === 'error') bucket[6]++
       if (status === 'timeout') bucket[7]++
-      push({id, hook, duration, status, at, entity})
+      bucket[8] = (bucket[8] ?? 0) + Number(commands > 0)
+      bucket[9] = (bucket[9] ?? 0) + 1
+      push({id, hook, duration, status, at, entity, commands})
       dirty = true
     },
     async reset({id, entity}) {
@@ -117,17 +119,19 @@ export function createInvocationStats(file, {now = Date.now} = {}) {
       const oldest = Math.floor(cutoff / bucketMs)
       const totals = new Map()
       const entities = new Set()
-      for (const [index, id, entity, count, elapsed, max, errors, timeouts] of buckets.values()) {
+      for (const [index, id, entity, count, elapsed, max, errors, timeouts, withCommands = 0, trackedCommands = 0] of buckets.values()) {
         if (index < oldest) continue
         if (entity) entities.add(entity)
         if (entityFilter && entityFilter !== entity) continue
         let total = totals.get(id)
-        if (!total) totals.set(id, total = {id, count: 0, elapsed: 0, max: 0, errors: 0, timeouts: 0})
+        if (!total) totals.set(id, total = {id, count: 0, elapsed: 0, max: 0, errors: 0, timeouts: 0, withCommands: 0, trackedCommands: 0})
         total.count += count
         total.elapsed += elapsed
         total.max = Math.max(total.max, max)
         total.errors += errors
         total.timeouts += timeouts
+        total.withCommands += withCommands
+        total.trackedCommands += trackedCommands
       }
       return {totals: [...totals.values()].map(({elapsed, ...total}) => ({...total, avg: elapsed / total.count})),
         entities: [...entities],
