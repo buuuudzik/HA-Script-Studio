@@ -164,6 +164,11 @@ function editor(name, value, onChange) {
   const area = el('div', null, {class: 'code-editor'})
   const lintStatus = el('span', null, {class: 'lint-status', role: 'status'})
   const toolbar = el('div', null, {class: 'code-toolbar'})
+  const fullscreenTitle = t('Pełny ekran')
+  const fullscreen = el('dialog', null, {
+    class: 'code-fullscreen', 'aria-label': fullscreenTitle + ' · ' + field.getAttribute('aria-label'),
+  })
+  const feedback = el('p', null, {class: 'modal-message', role: 'status', hidden: ''})
   const {objects, libraries} = snapshot.workspace
   const catalog = {
     aliases: objects.map(object => object.alias),
@@ -184,16 +189,38 @@ function editor(name, value, onChange) {
         view.dispatch({changes: {from: 0, to: doc.length, insert: result.source}})
       }
     } catch (error) {
-      if (view.dom.isConnected) notice(error.message)
+      if (fullscreen.open) {
+        feedback.textContent = error.message
+        feedback.hidden = false
+      } else if (view.dom.isConnected) notice(error.message)
     } finally {
       format.disabled = false
     }
   })
-  toolbar.append(format, lintStatus, button(t('Pokaż diagnostykę'), () => showLintIssues(view)))
+  const toggleFullscreen = button(fullscreenTitle, () => {
+    if (fullscreen.open) {
+      fullscreen.close()
+      return
+    }
+    fullscreen.append(toolbar, feedback, content)
+    fullscreen.showModal()
+    toggleFullscreen.textContent = t('Wyjdź z pełnego ekranu')
+    view.focus()
+    view.requestMeasure()
+  })
+  toggleFullscreen.setAttribute('aria-haspopup', 'dialog')
+  fullscreen.addEventListener('close', () => {
+    if (!block.isConnected || fullscreen.open) return
+    block.prepend(toolbar, content)
+    feedback.hidden = true
+    toggleFullscreen.textContent = fullscreenTitle
+    toggleFullscreen.focus({preventScroll: true})
+    view.requestMeasure()
+  })
+  toolbar.append(format, lintStatus, button(t('Pokaż diagnostykę'), () => showLintIssues(view)), toggleFullscreen)
   const help = Object.hasOwn(hookHelp, name) ? hookHelp[name] : null
-  if (!help) block.append(toolbar, area, field)
-  else {
-    const content = el('div', null, {class: 'code-with-help'})
+  const content = help ? el('div', null, {class: 'code-with-help'}) : area
+  if (help) {
     const panel = el('aside', null, {class: 'hook-help', id: 'hook-help-' + name, hidden: ''})
     const label = t('Pomoc podskryptu') + ' · ' + name
     panel.setAttribute('aria-label', label)
@@ -212,8 +239,8 @@ function editor(name, value, onChange) {
       el('p', t('Przykład')), pre)
     toolbar.append(toggle)
     content.append(area, panel)
-    block.append(toolbar, content, field)
   }
+  block.append(toolbar, content, field, fullscreen)
   return block
 }
 

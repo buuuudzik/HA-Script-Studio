@@ -12,6 +12,8 @@ export const messages = {
   "Kod biblioteki": {"en":"Library code","de":"Bibliothekscode","es":"Código de la biblioteca"},
   "Kod konsoli": {"en":"Console code","de":"Konsolencode","es":"Código de la consola"},
   "Formatuj kod": {"en":"Format code","de":"Code formatieren","es":"Formatear código"},
+  "Pełny ekran": {"en":"Full screen","de":"Vollbild","es":"Pantalla completa"},
+  "Wyjdź z pełnego ekranu": {"en":"Exit full screen","de":"Vollbild beenden","es":"Salir de pantalla completa"},
   "Brak wpisów.": {"en":"No entries.","de":"Keine Einträge.","es":"No hay entradas."},
   "Aliasy tagu ": {"en":"Aliases for tag ","de":"Aliasse zum Tag ","es":"Alias de la etiqueta "},
   "Zamknij": {"en":"Close","de":"Schließen","es":"Cerrar"},
