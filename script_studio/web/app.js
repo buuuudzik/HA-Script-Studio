@@ -2158,7 +2158,8 @@ function languageSettings() {
     render()
     panel.querySelector('[name="language"]').focus()
   })
-  section.append(el('h2', t('Ustawienia')), field, el('p', t('Język jest zapamiętywany w tej przeglądarce.')))
+  section.append(el('h2', t('Ustawienia')), field, el('p', t('Język jest zapamiętywany w tej przeglądarce.')),
+    el('a', 'Buy me a coffee', {class: 'coffee-link', href: 'https://buymeacoffee.com/buuuudzik', target: '_blank', rel: 'noopener noreferrer'}))
   return section
 }
 
