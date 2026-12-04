@@ -1,10 +1,15 @@
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
+import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {createRuntime} from './runtime.mjs'
 import {attachLiveUpdates} from './live-updates.mjs'
 import {formatCode, lintCode} from './code-tools.mjs'
 import {backupMaxBytes} from './backup-format.mjs'
+
+const appVersion = readFile(new URL('./config.yaml', import.meta.url), 'utf8')
+  .then(config => config.match(/^version:\s*["']?([\w.+-]+)/m)?.[1] ?? null)
+  .catch(() => null)
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
@@ -50,6 +55,7 @@ export function createApp(runtime, ingress = '172.30.32.2') {
         await readJSON(request, 4096)
         return send(200, JSON.stringify({ticket: live.issueTicket()}))
       }
+      if (method === 'GET' && path === '/api/version') return send(200, JSON.stringify({version:await appVersion}))
       if (method === 'GET' && path === '/api/workspace') return send(200, JSON.stringify(runtime.snapshot()))
       if (method === 'GET' && path === '/api/script-categories') {
         return send(200, JSON.stringify(runtime.scriptCategories()))

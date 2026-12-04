@@ -9,6 +9,15 @@ import {nextSort, sortedRows, timeValue} from './table-sort.js'
 import {mountEditor, showLintIssues} from './code-editor.js'
 import {eventTriggerAliases, hooks} from '../event-triggers.mjs'
 
+let aboutVersion = '—'
+void fetch('./api/version').then(async response => {
+  if (!response.ok) return
+  const {version} = await response.json()
+  if (typeof version !== 'string' || !version) return
+  aboutVersion = version
+  for (const field of document.querySelectorAll('[data-app-version]')) field.textContent = version
+}).catch(() => {})
+
 const keys = {objects: 'alias', libraries: 'name', scripts: 'id'}
 const panel = document.querySelector('#panel')
 const message = document.querySelector('#message')
@@ -2158,8 +2167,18 @@ function languageSettings() {
     render()
     panel.querySelector('[name="language"]').focus()
   })
-  section.append(el('h2', t('Ustawienia')), field, el('p', t('Język jest zapamiętywany w tej przeglądarce.')),
-    el('a', 'Buy me a coffee', {class: 'coffee-link', href: 'https://buymeacoffee.com/buuuudzik', target: '_blank', rel: 'noopener noreferrer'}))
+  section.append(el('h2', t('Ustawienia')), field, el('p', t('Język jest zapamiętywany w tej przeglądarce.')))
+  return section
+}
+
+function aboutSettings() {
+  const section = el('section',null,{class:'journal about-panel'})
+  const version = el('p',t('Wersja') + ' ')
+  version.append(el('span',aboutVersion,{'data-app-version':''}))
+  section.append(el('h2',t('O aplikacji Script Studio')),version,
+    el('p',t('Edytuj, testuj i monitoruj automatyzacje JavaScript dla Home Assistanta.')),
+    el('p',t('Jeśli aplikacja Ci się przydaje, możesz wesprzeć jej rozwój.')),
+    el('a','Buy me a coffee',{class:'coffee-link',href:'https://buymeacoffee.com/buuuudzik',target:'_blank',rel:'noopener noreferrer'}))
   return section
 }
 
@@ -2258,7 +2277,7 @@ function render() {
   }
   if (tab === 'settings') {
     const settings = el('div', null, {class: 'settings-view'})
-    settings.append(languageSettings(), commandQueuePanel(), backupSettings())
+    settings.append(languageSettings(), commandQueuePanel(), backupSettings(), aboutSettings())
     panel.replaceChildren(settings)
     return
   }

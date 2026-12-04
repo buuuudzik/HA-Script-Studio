@@ -8,6 +8,7 @@ RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:24-alpine
 WORKDIR /app
+COPY config.yaml ./
 COPY --from=build /app/node_modules ./node_modules
 COPY *.mjs DOCS.md DOCS.en.md ./
 COPY web/index.html web/style.css ./web/

@@ -1,4 +1,7 @@
 export const messages = {
+  "O aplikacji Script Studio": {"en": "About Script Studio", "de": "Über Script Studio", "es": "Acerca de Script Studio"},
+  "Edytuj, testuj i monitoruj automatyzacje JavaScript dla Home Assistanta.": {"en": "Write, test and monitor JavaScript automations for Home Assistant.", "de": "JavaScript-Automatisierungen für Home Assistant bearbeiten, testen und überwachen.", "es": "Escribe, prueba y supervisa automatizaciones JavaScript para Home Assistant."},
+  "Jeśli aplikacja Ci się przydaje, możesz wesprzeć jej rozwój.": {"en": "If the app is useful to you, you can support its development.", "de": "Wenn dir die App hilft, kannst du ihre Entwicklung unterstützen.", "es": "Si la aplicación te resulta útil, puedes apoyar su desarrollo."},
   "Wartość spodziewana": {"en":"Expected value","de":"Erwarteter Wert","es":"Valor esperado"},
   "Czas wartości spodziewanej (ms)": {"en":"Expected value duration (ms)","de":"Dauer des erwarteten Werts (ms)","es":"Duración del valor esperado (ms)"},
   "0 wyłącza wartość spodziewaną.": {"en":"0 disables the expected value.","de":"0 deaktiviert den erwarteten Wert.","es":"0 desactiva el valor esperado."},
